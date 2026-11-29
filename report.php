@@ -227,124 +227,161 @@ $stmt->bind_param('sss', $filter, $filter, $filter);
 $stmt->execute();
 $reports = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
+// ---------------------------------------------------------------------
+// 작성자: 정하윤 — 6) 화면용 값 (요약 숫자, 대여소 관리 화면에서 넘어온 대여소 미리 선택)
+// ---------------------------------------------------------------------
+$rp_stats = $conn->query(
+  "SELECT COALESCE(SUM(process_status = '접수'), 0)   AS received,
+          COALESCE(SUM(process_status = '처리중'), 0) AS working,
+          COALESCE(SUM(process_status = '완료'), 0)   AS done
+     FROM fault_report"
+)->fetch_assoc();
+$rp_inspect = (int)$conn->query("SELECT COUNT(*) AS n FROM station WHERE status = '점검중'")->fetch_assoc()['n'];
+$pre_station = ctype_digit((string)($_GET['station_id'] ?? '')) ? (int)$_GET['station_id'] : 0;
+$FILTER_SHORT = ['open' => '미처리', 'done' => '완료', 'all' => '전체'];
 ?>
 <main class="container">
-  <h2>고장신고</h2>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>고장 신고</h2>
+      <p class="lead">신고를 접수하면 그 대여소가 바로 '점검중'으로 바뀌어요 · 접수와 상태 변경은 한 트랜잭션으로 처리돼요</p>
+    </div>
+  </div>
 
   <?php if ($flash): ?>
-    <p class="msg <?= rp_h($flash['type']) ?>"><?= rp_h($flash['msg']) ?></p>
+    <?= ui_msg($flash['type'], $flash['msg']) ?>
   <?php endif; ?>
 
-  <!-- 신고 접수 폼 -->
-  <section class="panel">
-    <h3>신고 접수 <small class="count">신고자: <?= rp_h($_SESSION['user_name'] ?? '') ?></small></h3>
-    <form method="post" class="search-form">
-      <input type="hidden" name="action" value="receive">
+  <section class="kpis">
+    <div class="kpi"><span class="k-ico ico-red"><?= ui_icon('alert', 20) ?></span><div class="k-text"><span>미처리 신고</span><strong><?= (int)$rp_stats['received'] + (int)$rp_stats['working'] ?></strong><small>건</small></div></div>
+    <div class="kpi"><span class="k-ico ico-blue"><?= ui_icon('clock', 20) ?></span><div class="k-text"><span>처리중</span><strong><?= (int)$rp_stats['working'] ?></strong><small>건</small></div></div>
+    <div class="kpi"><span class="k-ico"><?= ui_icon('check', 20) ?></span><div class="k-text"><span>처리 완료</span><strong><?= (int)$rp_stats['done'] ?></strong><small>건</small></div></div>
+    <div class="kpi"><span class="k-ico ico-orange"><?= ui_icon('pin', 20) ?></span><div class="k-text"><span>점검중 대여소</span><strong><?= $rp_inspect ?></strong><small>곳</small></div></div>
+  </section>
 
-      <div class="row">
-        <label>대여소
+  <div class="row-2 mb-20">
+    <!-- 신고 접수 폼 -->
+    <section class="panel" id="report-form">
+      <div class="card-head">
+        <div class="ch-text"><h3>신고 접수</h3><p>로그인한 사용자는 누구나 신고할 수 있어요</p></div>
+        <span class="who"><span class="avatar"><?= rp_h(mb_substr($_SESSION['user_name'] ?? '?', 0, 1)) ?></span>신고자 <?= rp_h($_SESSION['user_name'] ?? '') ?> (자동 입력)</span>
+      </div>
+      <form method="post" class="form-stack">
+        <input type="hidden" name="action" value="receive">
+
+        <label class="field"><span>대여소</span>
           <select name="station_id" required>
             <option value="">-- 대여소 선택 --</option>
             <?php foreach ($stations as $s): ?>
-              <option value="<?= (int)$s['station_id'] ?>">
+              <option value="<?= (int)$s['station_id'] ?>" <?= (int)$s['station_id'] === $pre_station ? 'selected' : '' ?>>
                 [<?= rp_h($s['district_name']) ?>] <?= rp_h($s['station_name']) ?>
                 <?= $s['status'] === '점검중' ? '(점검중)' : '' ?>
               </option>
             <?php endforeach; ?>
           </select>
         </label>
-      </div>
 
-      <div class="row group">
-        <span>고장 유형</span>
-        <?php foreach ($FAULT_TYPES as $i => $t): ?>
-          <label>
-            <input type="radio" name="fault_type" value="<?= rp_h($t) ?>" <?= $i === 0 ? 'checked' : '' ?>>
-            <?= rp_h($t) ?>
-          </label>
-        <?php endforeach; ?>
-      </div>
+        <div class="field"><span>고장 유형 (하나만 선택)</span>
+          <div class="chips">
+            <?php foreach ($FAULT_TYPES as $i => $t): ?>
+              <?= ui_chip('radio', 'fault_type', $t, $t, $i === 0) ?>
+            <?php endforeach; ?>
+          </div>
+        </div>
 
-      <div class="row">
-        <label>내용
-          <textarea name="description" rows="2" cols="60" maxlength="500" placeholder="예: 앞바퀴 바람이 빠져 있어요"></textarea>
+        <label class="field"><span>내용</span>
+          <textarea name="description" rows="3" maxlength="500" placeholder="예: 앞바퀴 바람이 빠져 있어요"></textarea>
         </label>
-      </div>
 
-      <div class="row">
-        <button type="submit">신고 접수</button>
-        <?php if ($is_admin): ?>
-          <label title="트랜잭션 시연용: 두 번째 쿼리 전에 강제로 실패시켜 rollback 확인">
-            <input type="checkbox" name="force_fail" value="1"> rollback 시연 (강제 실패)
-          </label>
-        <?php endif; ?>
+        <div class="form-foot">
+          <?php if ($is_admin): ?>
+            <label class="switch" title="트랜잭션 시연용: 두 번째 쿼리 전에 강제로 실패시켜 rollback 확인">
+              <input type="checkbox" name="force_fail" value="1"><span class="track"></span>
+            </label>
+            <span class="ff-text"><strong>rollback 시연 (강제 실패)</strong> <?= ui_tag('관리자', 'gray', false) ?>
+              <small>두 번째 쿼리 직전에 일부러 실패시켜 되돌리는 과정을 보여줘요</small></span>
+          <?php else: ?>
+            <span class="ff-text"><small>접수하면 대여소 상태가 '점검중'으로 바뀌고, 관리자가 처리하면 '정상'으로 돌아와요</small></span>
+          <?php endif; ?>
+          <button type="submit" class="btn btn-primary">신고 접수</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 트랜잭션 설명 -->
+    <section class="panel">
+      <div class="card-head"><div class="ch-text"><h3>[신고 접수]를 누르면</h3><p>두 쿼리가 함께 성공하거나 함께 취소돼요</p></div></div>
+      <div class="tx-steps">
+        <div class="tx-step"><b style="background:#A0A0AE">1</b><div><strong>트랜잭션 시작</strong><code>$conn-&gt;begin_transaction()</code></div></div>
+        <div class="tx-step"><b style="background:#2F6FDB">2</b><div><strong>신고 저장 → 접수</strong><code>INSERT INTO fault_report</code></div></div>
+        <div class="tx-step"><b style="background:#D0621B">3</b><div><strong>대여소 → 점검중</strong><code>UPDATE station SET status</code></div></div>
+        <div class="tx-step"><b style="background:#1A9E55">4</b><div><strong>둘 다 성공하면 확정</strong><code>COMMIT</code></div></div>
       </div>
-    </form>
-  </section>
+      <div class="tx-fail"><?= ui_icon('undo', 18) ?><div><strong>하나라도 실패하면 ROLLBACK</strong><small>신고도, 대여소 상태도 원래대로 돌아가요</small></div></div>
+    </section>
+  </div>
 
   <!-- 신고 목록 -->
   <section class="panel">
-    <form method="get" class="search-form">
-      <div class="row">
-        <h3 style="margin:0">신고 목록 <small class="count"><?= count($reports) ?>건</small></h3>
-        <label>상태
-          <select name="status">
-            <?php foreach ($FILTERS as $key => $label): ?>
-              <option value="<?= $key ?>" <?= $filter === $key ? 'selected' : '' ?>><?= rp_h($label) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </label>
-        <button type="submit">조회</button>
-      </div>
-    </form>
-
-    <table class="result">
-      <thead>
-        <tr>
-          <th class="num">신고번호</th>
-          <th>대여소</th>
-          <th>유형</th>
-          <th>내용</th>
-          <th>신고자</th>
-          <th>신고 일시</th>
-          <th>신고 상태</th>
-          <th>대여소 상태</th>
-          <?php if ($is_admin): ?><th></th><?php endif; ?>
-        </tr>
-      </thead>
-      <tbody>
-        <?php if (!$reports): ?>
-          <tr>
-            <td class="empty" colspan="<?= $is_admin ? 9 : 8 ?>">신고가 없어요.</td>
-          </tr>
-        <?php endif; ?>
-        <?php foreach ($reports as $r): ?>
-          <tr>
-            <td class="num"><?= (int)$r['report_id'] ?></td>
-            <td>[<?= rp_h($r['district_name']) ?>] <?= rp_h($r['station_name']) ?></td>
-            <td><?= rp_h($r['fault_type']) ?></td>
-            <td><?= rp_h($r['description'] ?? '') ?></td>
-            <td><?= rp_h($r['user_name']) ?></td>
-            <td><?= rp_h(substr($r['reported_at'], 0, 16)) ?></td>
-            <td class="<?= $r['process_status'] === '완료' ? 'st-ok' : 'st-warn' ?>"><?= rp_h($r['process_status']) ?></td>
-            <td class="<?= $r['station_status'] === '정상' ? 'st-ok' : 'st-warn' ?>"><?= rp_h($r['station_status']) ?></td>
-            <?php if ($is_admin): ?>
-              <td>
-                <?php if ($r['process_status'] !== '완료'): ?>
-                  <form method="post" style="display:inline"
-                    onsubmit="return confirm('<?= (int)$r['report_id'] ?>번 신고를 처리완료할까요?');">
-                    <input type="hidden" name="action" value="complete">
-                    <input type="hidden" name="report_id" value="<?= (int)$r['report_id'] ?>">
-                    <button type="submit">처리완료</button>
-                    <label title="트랜잭션 시연용"><input type="checkbox" name="force_fail" value="1"> 강제 실패</label>
-                  </form>
-                <?php endif; ?>
-              </td>
-            <?php endif; ?>
-          </tr>
+    <div class="card-head">
+      <div class="ch-text"><h3>신고 목록<span class="accent"><?= count($reports) ?></span></h3>
+        <p>처리완료는 관리자만 할 수 있어요 · 같은 대여소에 남은 신고가 없을 때만 '정상'으로 돌아가요</p></div>
+      <nav class="segmented" aria-label="신고 상태">
+        <?php foreach ($FILTER_SHORT as $key => $label): ?>
+          <a href="report.php?status=<?= $key ?>" class="<?= $filter === $key ? 'active' : '' ?>" title="<?= rp_h($FILTERS[$key]) ?>"><?= $label ?></a>
         <?php endforeach; ?>
-      </tbody>
-    </table>
+      </nav>
+    </div>
+
+    <div class="table-wrap">
+      <table class="result">
+        <thead>
+          <tr>
+            <th>번호</th>
+            <th>대여소</th>
+            <th>유형</th>
+            <th>내용</th>
+            <th>신고자</th>
+            <th>신고 일시</th>
+            <th>신고 상태</th>
+            <th>대여소 상태</th>
+            <?php if ($is_admin): ?><th>관리</th><?php endif; ?>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if (!$reports): ?>
+            <tr>
+              <td class="empty" colspan="<?= $is_admin ? 9 : 8 ?>">신고가 없어요.</td>
+            </tr>
+          <?php endif; ?>
+          <?php foreach ($reports as $r): ?>
+            <tr>
+              <td class="muted">#<?= (int)$r['report_id'] ?></td>
+              <td class="nowrap"><strong><?= rp_h($r['station_name']) ?></strong><span class="cell-sub muted"><?= (int)$r['station_id'] ?> · <?= rp_h($r['district_name']) ?></span></td>
+              <td><?= ui_tag($r['fault_type'], 'gray', false) ?></td>
+              <td><span class="clip" title="<?= rp_h($r['description'] ?? '') ?>"><?= rp_h($r['description'] ?? '') ?: '<span class="muted">-</span>' ?></span></td>
+              <td class="nowrap"><?= rp_h($r['user_name']) ?></td>
+              <td class="nowrap muted"><?= rp_h(substr($r['reported_at'], 5, 11)) ?></td>
+              <td><?= ui_tag($r['process_status'], ui_status_tone($r['process_status'])) ?></td>
+              <td><?= ui_tag($r['station_status'], ui_status_tone($r['station_status'])) ?></td>
+              <?php if ($is_admin): ?>
+                <td>
+                  <?php if ($r['process_status'] !== '완료'): ?>
+                    <form method="post" class="inline-form"
+                      onsubmit="return confirm('<?= (int)$r['report_id'] ?>번 신고를 처리완료할까요?');">
+                      <input type="hidden" name="action" value="complete">
+                      <input type="hidden" name="report_id" value="<?= (int)$r['report_id'] ?>">
+                      <button type="submit" class="btn btn-sm btn-primary">처리완료</button>
+                      <label title="트랜잭션 시연용"><input type="checkbox" name="force_fail" value="1"> 강제 실패</label>
+                    </form>
+                  <?php else: ?><span class="muted">-</span><?php endif; ?>
+                </td>
+              <?php endif; ?>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
   </section>
 </main>
 <?php require_once __DIR__ . '/footer.php'; ?>

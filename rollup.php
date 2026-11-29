@@ -426,191 +426,130 @@ if ($filter_district_id > 0) {
 }
 ?>
 
-<style>
-.rollup-page .rollup-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
-.rollup-page .rollup-title p { margin:0; color:var(--muted); }
-.rollup-page .rollup-kicker { color:var(--green); font-size:11px; font-weight:700; letter-spacing:.03em; }
-.rollup-page .rollup-mode { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-.rollup-page .rollup-mode a { padding:10px 16px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--green-dark); text-decoration:none; font-size:14px; }
-.rollup-page .rollup-mode a.active { border-color:var(--green); background:var(--green); color:#fff; font-weight:700; }
-.rollup-page .rollup-mode span { color:var(--muted); font-size:13px; }
-.rollup-page .rollup-filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px; }
-.rollup-page .rollup-filters label { display:flex; flex-direction:column; gap:7px; min-width:220px; color:var(--muted); font-size:13px; }
-.rollup-page .rollup-filters select { width:220px; height:40px; background:#fff; color:var(--ink); }
-.rollup-page .rollup-filters button { height:40px; }
-.rollup-page .rollup-filter-note { margin:13px 0 0; color:var(--muted); font-size:12px; }
-.rollup-page .rollup-location { display:flex; flex-direction:column; gap:14px; margin-bottom:20px; background:#e8f5ec; border-radius:8px; padding:20px; }
-.rollup-page .rollup-location-main { display:flex; justify-content:space-between; align-items:center; gap:20px; }
-.rollup-page .rollup-location-label { color:var(--muted); font-size:12px; }
-.rollup-page .rollup-path { margin-top:5px; color:var(--green-dark); font-size:17px; font-weight:700; }
-.rollup-page .rollup-path-actions { display:flex; gap:10px; }
-.rollup-page .rollup-path-actions a { padding:9px 15px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--green-dark); text-decoration:none; font-size:14px; }
-.rollup-page .rollup-path-actions a.disabled { opacity:.4; pointer-events:none; }
-.rollup-page .rollup-session { color:var(--muted); font-size:12px; }
-.rollup-page .rollup-session strong { color:var(--green-dark); margin-right:10px; }
-.rollup-page .rollup-chart-head, .rollup-page .rollup-result-head { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; }
-.rollup-page .rollup-chart h3, .rollup-page .rollup-result-head h3 { margin:0; font-size:18px; }
-.rollup-page .rollup-chart-head p, .rollup-page .rollup-result-head p { margin:5px 0 0; color:var(--muted); font-size:12px; }
-.rollup-page .rollup-chart-meta { color:var(--muted); font-size:12px; }
-.rollup-page .rollup-axis { display:grid; grid-template-columns:140px 1fr 140px; gap:20px; margin:18px 0 6px; color:var(--muted); font-size:11px; }
-.rollup-page .rollup-axis-scale { display:flex; justify-content:space-between; }
-.rollup-page .rollup-axis span:last-child { text-align:right; }
-.rollup-page .rollup-bar-row { display:grid; grid-template-columns:140px 1fr 140px; align-items:center; gap:20px; min-height:40px; }
-.rollup-page .rollup-bar-label { color:var(--ink); text-decoration:none; font-size:14px; }
-.rollup-page .rollup-bar-track { height:16px; background:var(--bg); border-radius:4px; overflow:hidden; }
-.rollup-page .rollup-bar { display:block; height:100%; min-width:2px; background:var(--green); border-radius:4px; }
-.rollup-page .rollup-bar-row.is-max .rollup-bar { background:var(--green-dark); }
-.rollup-page .rollup-bar-value { text-align:right; color:var(--green-dark); font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
-.rollup-page .rollup-chart-note { margin:10px 0 0; color:var(--muted); font-size:12px; }
-.rollup-page .rollup-chart-action { color:var(--green-dark); }
-.rollup-page .rollup-line-chart { position:relative; margin-top:16px; overflow-x:auto; }
-.rollup-page .rollup-line-chart svg { display:block; width:100%; min-width:760px; height:auto; }
-.rollup-page .rollup-line-grid { stroke:var(--line); stroke-width:1; stroke-dasharray:4 5; }
-.rollup-page .rollup-line-axis { stroke:#cfd4da; stroke-width:1; }
-.rollup-page .rollup-line-path {
-  fill:none;
-  stroke:var(--green-dark);
-  stroke-width:3;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-.rollup-page .rollup-line-point { fill:#fff; stroke:var(--green); stroke-width:2; }
-.rollup-page .rollup-line-point:hover { fill:var(--green); }
-.rollup-page .rollup-line-label { fill:var(--muted); font-size:11px; }
-.rollup-page .rollup-line-tooltip {
-  position:absolute;
-  z-index:2;
-  display:flex;
-  gap:6px;
-  padding:7px 10px;
-  border-radius:6px;
-  background:var(--ink);
-  color:#fff;
-  font-size:12px;
-  white-space:nowrap;
-  pointer-events:none;
-  opacity:0;
-  transform:translate(-50%, calc(-100% - 10px));
-}
-.rollup-page .rollup-line-tooltip.visible { opacity:1; }
-.rollup-page .rollup-line-tooltip strong { color:#fff; }
-.rollup-page .rollup-result-head { align-items:center; margin:2px 0 14px; }
-.rollup-page .rollup-result-guide { margin:0 0 16px; color:var(--muted); font-size:13px; }
-.rollup-page .rollup-table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
-.rollup-page table.rollup-table { min-width:820px; border:0; border-radius:0; }
-.rollup-page table.rollup-table th, .rollup-page table.rollup-table td { height:54px; padding:10px 16px; }
-.rollup-page table.rollup-table th { height:46px; color:var(--muted); }
-.rollup-page table.rollup-table tr.detail-row { cursor:pointer; }
-.rollup-page table.rollup-table tr.subtotal-row td { background:#e8f5ec; color:var(--green-dark); font-weight:700; }
-.rollup-page table.rollup-table tr.grand-row td { background:var(--green-dark); color:#fff; font-weight:700; }
-.rollup-page .rollup-row-link { color:var(--green-dark); text-decoration:none; }
-.rollup-page .rollup-row-link::after { content:' →'; }
-.rollup-page .rollup-legend { display:flex; flex-wrap:wrap; gap:8px 12px; margin-top:14px; color:var(--muted); font-size:12px; }
-.rollup-page .rollup-legend strong { color:var(--green-dark); }
-.rollup-page .rollup-error { margin-bottom:20px; }
-@media (max-width:800px) {
-  .rollup-page .rollup-location-main, .rollup-page .rollup-title, .rollup-page .rollup-result-head { align-items:flex-start; flex-direction:column; }
-  .rollup-page .rollup-axis, .rollup-page .rollup-bar-row { grid-template-columns:90px 1fr 90px; gap:10px; }
-}
-</style>
-
 <main class="container rollup-page">
-  <div class="rollup-title">
-    <div>
-      <h2>롤업·드릴다운</h2>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>롤업 · 드릴다운</h2>
+      <p class="lead">행이나 막대를 누르면 한 단계씩 내려가요 · 소계와 전체 합계는 GROUP BY … WITH ROLLUP으로 계산해요</p>
     </div>
   </div>
 
-  <section class="search-form rollup-panel">
-    <div class="rollup-mode">
-      <a href="<?= roll_h(roll_query_url($base_query, ['mode' => 'time', 'reset_path' => 1])) ?>"
-         class="<?= $mode === 'time' ? 'active' : '' ?>">기간별 집계</a>
-      <a href="<?= roll_h(roll_query_url($base_query, ['mode' => 'space', 'reset_path' => 1])) ?>"
-         class="<?= $mode === 'space' ? 'active' : '' ?>">지역별 집계</a>
-      <span><?= $mode === 'time' ? '계절 → 월 → 일' : '자치구 → 대여소' ?></span>
+  <!-- 작성자: 유지민 — 조회 조건 / 화면: 정하윤 (검색 패널) -->
+  <form method="get" action="rollup.php" class="search-panel rollup-filters" id="rollup-filter-form">
+    <input type="hidden" name="mode" value="<?= roll_h($mode) ?>">
+    <input type="hidden" name="apply" value="1">
+    <div class="filter-grid">
+      <div class="filter-col">
+        <div class="filter-card">
+          <div class="fc-head">집계 방향</div>
+          <div class="fc-body">
+            <nav class="segmented" aria-label="집계 방향">
+              <a href="<?= roll_h(roll_query_url($base_query, ['mode' => 'time', 'reset_path' => 1])) ?>" class="<?= $mode === 'time' ? 'active' : '' ?>">기간별 집계</a>
+              <a href="<?= roll_h(roll_query_url($base_query, ['mode' => 'space', 'reset_path' => 1])) ?>" class="<?= $mode === 'space' ? 'active' : '' ?>">지역별 집계</a>
+            </nav>
+            <p class="fc-note"><?= $mode === 'time' ? '계절 → 월 → 일 순서로 내려가요' : '자치구 → 대여소 순서로 내려가요' ?></p>
+          </div>
+        </div>
+        <div class="filter-card">
+          <div class="fc-head">조회 연도</div>
+          <div class="fc-body">
+            <select name="year">
+              <?php foreach ($years as $year_option): ?>
+                <option value="<?= $year_option ?>" <?= $year_option === $year ? 'selected' : '' ?>><?= $year_option ?>년</option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>생활권</summary>
+          <div class="fc-body"><div class="chips">
+            <?= ui_chip('radio', 'life_zone', '', '전체', $life_zone === '', null, 'class="rollup-zone"') ?>
+            <?php foreach ($LIFE_ZONES as $zone): ?>
+              <?= ui_chip('radio', 'life_zone', $zone, $zone, $zone === $life_zone, null, 'class="rollup-zone"') ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
+      <div class="filter-col">
+        <div class="filter-card">
+          <div class="fc-head">자치구<span class="fc-meta">생활권에 맞춰 바뀌어요</span></div>
+          <div class="fc-body">
+            <select name="filter_district_id" id="rollup-district">
+              <option value="">전체</option>
+              <?php foreach ($districts as $district): ?>
+                <option value="<?= $district['district_id'] ?>"
+                        data-zone="<?= roll_h($district['life_zone']) ?>"
+                        <?= $district['district_id'] === $filter_district_id ? 'selected' : '' ?>>
+                  <?= roll_h($district['district_name']) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <p class="fc-note">선택한 조건에 해당하는 데이터만 집계합니다.</p>
+          </div>
+        </div>
+      </div>
     </div>
-
-    <form method="get" action="rollup.php" class="rollup-filters" id="rollup-filter-form">
-      <input type="hidden" name="mode" value="<?= roll_h($mode) ?>">
-      <input type="hidden" name="apply" value="1">
-      <label>조회 연도
-        <select name="year">
-          <?php foreach ($years as $year_option): ?>
-            <option value="<?= $year_option ?>" <?= $year_option === $year ? 'selected' : '' ?>><?= $year_option ?>년</option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label>생활권
-        <select name="life_zone" id="rollup-life-zone">
-          <option value="">전체</option>
-          <?php foreach ($LIFE_ZONES as $zone): ?>
-            <option value="<?= roll_h($zone) ?>" <?= $zone === $life_zone ? 'selected' : '' ?>><?= roll_h($zone) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label>자치구
-        <select name="filter_district_id" id="rollup-district">
-          <option value="">전체</option>
-          <?php foreach ($districts as $district): ?>
-            <option value="<?= $district['district_id'] ?>"
-                    data-zone="<?= roll_h($district['life_zone']) ?>"
-                    <?= $district['district_id'] === $filter_district_id ? 'selected' : '' ?>>
-              <?= roll_h($district['district_name']) ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <button type="submit">조회하기</button>
-      <button type="button" onclick="location.href='rollup.php?reset_all=1'">초기화</button>
-    </form>
-    <p class="rollup-filter-note">선택한 조건에 해당하는 데이터만 집계합니다.</p>
-  </section>
+    <?php
+    $roll_tags = [[$mode === 'time' ? '기간별' : '지역별', 'green'], [$year . '년', 'gray'],
+                  [$life_zone !== '' ? $life_zone : '생활권 전체', $life_zone !== '' ? 'green' : 'gray'],
+                  [$filter_district_id ? $district_map[$filter_district_id]['district_name'] : '자치구 전체', $filter_district_id ? 'green' : 'gray']];
+    ?>
+    <?= ui_action_bar($roll_tags, 'rollup.php?reset_all=1', '조회하기') ?>
+  </form>
 
   <?php if ($query_error !== ''): ?>
     <p class="msg error rollup-error"><?= roll_h($query_error) ?></p>
   <?php else: ?>
-    <section class="kpis rollup-summary">
-      <div class="kpi rollup-metric">
+    <section class="kpis rollup-summary" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi rollup-metric"><span class="k-ico"><?= ui_icon('sum', 20) ?></span><div class="k-text">
         <span>총 대여 건수</span>
-        <strong><?= number_format($grand_total) ?>건</strong>
-        <small>현재 조회 조건 전체</small>
+        <strong><?= number_format($grand_total) ?></strong><small>건</small>
+        <span class="k-sub">현재 조회 조건 전체</span></div>
       </div>
-      <div class="kpi rollup-metric">
+      <div class="kpi rollup-metric"><span class="k-ico ico-blue"><?= ui_icon('layers', 20) ?></span><div class="k-text">
         <span>현재 집계 단위</span>
         <strong><?= roll_h($level['unit']) ?></strong>
-        <small><?= number_format($detail_count) ?>개 그룹 · 단계별 상세 탐색</small>
+        <span class="k-sub"><?= number_format($detail_count) ?>개 그룹 · 단계별 상세 탐색</span></div>
       </div>
-      <div class="kpi rollup-metric">
+      <div class="kpi rollup-metric"><span class="k-ico ico-yellow"><?= ui_icon('up', 20) ?></span><div class="k-text">
         <span>최다 이용 <?= roll_h($level['unit']) ?></span>
         <strong><?= $top_row ? roll_h($top_row['label']) : '-' ?></strong>
-        <small>
+        <span class="k-sub">
           <?= $top_row ? number_format($top_row['rent_total']) . '건 · 전체의 '
               . number_format($grand_total > 0 ? $top_row['rent_total'] / $grand_total * 100 : 0, 1) . '%' : '집계 결과 없음' ?>
-        </small>
+        </span></div>
       </div>
     </section>
 
-    <section class="rollup-location">
-      <div class="rollup-location-main">
-        <div>
-          <div class="rollup-location-label">현재 위치</div>
-          <div class="rollup-path"><?= roll_h(implode(' / ', $path_parts)) ?></div>
-        </div>
-        <div class="rollup-path-actions">
-          <a href="<?= roll_h(roll_query_url($base_query, $up_changes)) ?>" class="<?= $depth === 0 ? 'disabled' : '' ?>">상위로</a>
-          <a href="<?= roll_h(roll_query_url($base_query, ['reset_path' => 1])) ?>">처음으로</a>
-        </div>
-      </div>
-      <div class="rollup-session"><strong>자동 저장됨</strong>이 세션에서 마지막으로 본 위치를 유지합니다.</div>
-    </section>
+    <?php $LEVEL_NAMES = $mode === 'time' ? ['계절', '월', '일'] : ['자치구', '대여소']; ?>
+    <nav class="drill-nav rollup-location" aria-label="현재 위치">
+      <?= ui_icon('layers', 18) ?>
+      <span class="crumbs">
+        <?php foreach (array_slice($path_parts, 1) as $i => $part): ?>
+          <?php if ($i > 0): ?><?= ui_icon('chevR', 14) ?><?php endif; ?>
+          <span class="<?= $i === count($path_parts) - 2 ? 'cur' : '' ?>"><?= roll_h($i === 0 ? $year . ' 전체' : $part) ?></span>
+        <?php endforeach; ?>
+        <span class="rollup-session" title="이 세션에서 마지막으로 본 위치를 유지합니다">· 자동 저장됨</span>
+      </span>
+      <span class="steps">
+        <?php foreach ($LEVEL_NAMES as $i => $name): ?>
+          <?php if ($i > 0): ?><hr><?php endif; ?>
+          <span class="<?= $i === $depth ? 'cur' : ($i < $depth ? 'done' : '') ?>"><i></i><?= $name ?></span>
+        <?php endforeach; ?>
+      </span>
+      <a href="<?= roll_h(roll_query_url($base_query, $up_changes)) ?>" class="btn btn-sm <?= $depth === 0 ? 'disabled' : '' ?>"><?= ui_icon('up', 14) ?>상위로</a>
+      <a href="<?= roll_h(roll_query_url($base_query, ['reset_path' => 1])) ?>" class="btn btn-sm">처음으로</a>
+    </nav>
 
     <section class="panel rollup-chart">
-      <div class="rollup-chart-head">
-        <div>
+      <div class="card-head rollup-chart-head">
+        <div class="ch-text">
           <h3><?= roll_h(($depth > 0 ? end($path_parts) . '의 ' : '') . $level['graph_title']) ?></h3>
           <p><?= roll_h($filter_caption) ?></p>
         </div>
-        <span class="rollup-chart-meta">대여 건수 · 실제 DB 데이터</span>
+        <?= ui_tag('대여 건수 · 실제 DB', 'gray', false) ?>
       </div>
 
       <?php if (!$detail_rows): ?>
@@ -697,17 +636,14 @@ if ($filter_district_id > 0) {
       <?php endif; ?>
     </section>
 
-    <div class="rollup-result-head">
-      <h3><?= roll_h($level['title']) ?></h3>
-      <p><?= number_format($detail_count) ?>개 <?= roll_h($level['unit']) ?> · 단위: 건 · 실제 DB 데이터</p>
+    <section class="panel">
+    <div class="card-head rollup-result-head">
+      <div class="ch-text"><h3><?= roll_h($level['title']) ?><span class="accent"><?= number_format($detail_count) ?>개</span></h3>
+        <p><?= $level['next'] !== ''
+            ? roll_h($level['unit']) . ' 행을 누르면 ' . roll_h($level['next']) . '로 이동해요 · 단위: 건'
+            : '마지막 탐색 단계예요. [상위로]를 눌러 이전 집계로 돌아갈 수 있어요' ?></p></div>
     </div>
-    <p class="rollup-result-guide">
-      <?= $level['next'] !== ''
-          ? roll_h($level['unit']) . ' 행을 클릭하면 ' . roll_h($level['next']) . '로 이동합니다.'
-          : '마지막 탐색 단계입니다. 상위로 버튼을 눌러 이전 집계로 돌아갈 수 있습니다.' ?>
-    </p>
-
-    <div class="rollup-table-wrap">
+    <div class="table-wrap rollup-table-wrap">
       <table class="result rollup-table">
         <thead>
           <tr>
@@ -738,13 +674,13 @@ if ($filter_district_id > 0) {
                 : ($row['row_type'] === 'subtotal' ? '소계' : '상세');
           ?>
             <tr class="<?= $row_class ?>" <?= $can_drill ? 'data-href="' . roll_h($row_url) . '" tabindex="0"' : '' ?>>
-              <td><?= roll_h($type_label) ?></td>
+              <td><?= $row['row_type'] === 'grand' ? ui_tag('합계', 'orange') : ($row['row_type'] === 'subtotal' ? ui_tag('소계', 'green') : ui_tag('상세', 'gray', false)) ?></td>
               <td><?= roll_h($row['label']) ?></td>
               <td class="num"><?= number_format($row['rent_total']) ?></td>
               <td class="num"><?= number_format($grand_total > 0 ? $row['rent_total'] / $grand_total * 100 : 0, 1) ?>%</td>
               <td>
                 <?php if ($can_drill): ?>
-                  <a class="rollup-row-link" href="<?= roll_h($row_url) ?>"><?= roll_h($level['next']) ?></a>
+                  <a class="rollup-row-link" href="<?= roll_h($row_url) ?>"><?= roll_h($level['next']) ?><?= ui_icon('chevR', 14) ?></a>
                 <?php else: ?>—<?php endif; ?>
               </td>
             </tr>
@@ -752,19 +688,19 @@ if ($filter_district_id > 0) {
         </tbody>
       </table>
     </div>
-    <div class="rollup-legend">
-      <strong>소계</strong><span>선택 그룹의 합산</span>
-      <strong>전체 합계</strong><span>현재 조회 조건 전체의 합산 · 합계 행은 클릭되지 않습니다.</span>
-    </div>
+    <p class="note"><?= ui_icon('info', 15) ?><span><strong>소계</strong> 선택 그룹의 합산 · <strong>전체 합계</strong> 현재 조회 조건 전체의 합산 (클릭 안 됨) · MariaDB에는 GROUPING()이 없어 키 값이 NULL인 행으로 소계·합계를 구분해요</span></p>
+  </section>
   <?php endif; ?>
 </main>
 
 <script>
 (function () {
-  var zone = document.getElementById('rollup-life-zone');
+  // 작성자: 정하윤 — 생활권이 칩(radio)으로 바뀌어서 선택된 값을 읽도록 수정
+  var zones = document.querySelectorAll('.rollup-zone');
   var district = document.getElementById('rollup-district');
   function filterDistricts() {
-    var selectedZone = zone.value;
+    var checked = document.querySelector('.rollup-zone:checked');
+    var selectedZone = checked ? checked.value : '';
     for (var i = 1; i < district.options.length; i++) {
       var option = district.options[i];
       var visible = selectedZone === '' || option.getAttribute('data-zone') === selectedZone;
@@ -772,7 +708,7 @@ if ($filter_district_id > 0) {
       if (!visible && option.selected) district.value = '';
     }
   }
-  zone.addEventListener('change', filterDistricts);
+  zones.forEach(function (z) { z.addEventListener('change', filterDistricts); });
   filterDistricts();
 
   document.querySelectorAll('.rollup-table tr[data-href]').forEach(function (row) {
