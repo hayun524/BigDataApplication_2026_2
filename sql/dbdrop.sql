@@ -5,6 +5,8 @@
 --   FK 체크를 끄지 않고 순서로 해결 → 순서가 틀리면 에러로 바로 알 수 있음
 -- =====================================================================
 
+USE team06;
+
 DROP TABLE IF EXISTS fault_report;
 DROP TABLE IF EXISTS user_account;
 DROP TABLE IF EXISTS rental_daily;
