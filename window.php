@@ -296,141 +296,137 @@ function wd_season_url($from, $to) {
     return 'window.php?' . http_build_query($q);
 }
 ?>
-<style>
-/* 작성자: 왕은서 — 추세 페이지 전용 스타일 (.wd- 접두어로 다른 페이지와 겹치지 않게) */
-.wd-page .wd-form .row { gap: 14px 26px; }
-.wd-page .wd-form .row + .row { margin-top: 14px; }
-.wd-page .wd-form label { display: inline-flex; align-items: center; gap: 6px; }
-.wd-page .wd-radios { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
-.wd-page .wd-quick button { padding: 4px 10px; font-size: 13px; }
-.wd-page .wd-hidden { display: none !important; }
-.wd-page .wd-chart { width: 100%; height: auto; display: block; }
-.wd-page .wd-grid { stroke: #e5e7eb; stroke-width: 1; }
-.wd-page .wd-axis { fill: var(--muted); font-size: 11px; }
-.wd-page .wd-temp-axis { fill: #c2410c; }
-.wd-page .wd-line-raw { fill: none; stroke: #b0b8c1; stroke-width: 1.2; }
-.wd-page .wd-line-ma { fill: none; stroke: var(--green); stroke-width: 2.6; }
-.wd-page .wd-line-temp { fill: none; stroke: #ea8a3c; stroke-width: 1.8; stroke-dasharray: 5 4; }
-.wd-page .wd-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
-.wd-page .wd-legend span { display: inline-block; width: 18px; height: 3px; margin-right: 4px; vertical-align: middle; }
-.wd-page .wd-k-raw { background: #b0b8c1; }
-.wd-page .wd-k-ma { background: var(--green); }
-.wd-page .wd-k-temp { background: #ea8a3c; }
-.wd-page .wd-table-wrap { max-height: 520px; overflow: auto; }
-.wd-page table.result th { position: sticky; top: 0; }
-.wd-page table.result td, .wd-page table.result th { white-space: nowrap; }
-.wd-page .wd-up { color: var(--green-dark); }
-.wd-page .wd-down { color: var(--warn); }
-.wd-page .wd-partial { color: var(--muted); font-size: 11px; }
-.wd-page .wd-sub { color: var(--muted); font-size: 12px; font-weight: 400; }
-.wd-page .wd-wkend td:first-child { color: #b42318; }
-</style>
-
 <main class="container wd-page">
-  <h2>이용량 추세</h2>
-  <p class="lead">날짜별 값에 N일 이동평균·전일 대비·누적합을 붙여 흐름을 보고, 기온과 함께 비교해요.</p>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>이용량 추세</h2>
+      <p class="lead">날짜별 값에 N일 이동평균·전일 대비(LAG)·누적합을 윈도우 함수로 붙여 흐름을 보고, 기온과 함께 비교해요</p>
+    </div>
+  </div>
 
-  <!-- 작성자: 왕은서 — 조건 입력 폼 (지침 2-(5) 다양한 입력 컨트롤) -->
-  <form class="search-form wd-form" method="get" action="window.php" id="wd-form">
+  <!-- 작성자: 왕은서 — 조건 입력 폼 (지침 2-(5) 다양한 입력 컨트롤) / 화면: 정하윤 -->
+  <form class="search-panel wd-form" method="get" action="window.php" id="wd-form">
     <input type="hidden" name="search" value="1">
-    <div class="row">
-      <span>대상
-        <span class="wd-radios">
-          <?php foreach ($TARGETS as $k => $label): ?>
-            <label><input type="radio" name="target" value="<?= $k ?>" <?= $k === $target ? 'checked' : '' ?>> <?= wd_h($k === 'all' ? '전체' : $label) ?></label>
-          <?php endforeach; ?>
-        </span>
-      </span>
-      <label class="wd-district">자치구
-        <select name="district">
-          <?php foreach ($districts as $d): ?>
-            <option value="<?= (int)$d['district_id'] ?>" <?= (int)$d['district_id'] === $district ? 'selected' : '' ?>><?= wd_h($d['district_name']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label class="wd-station">대여소
-        <select name="station">
-          <?php $prev_d = null; foreach ($stations as $st):
-              if ($st['district_name'] !== $prev_d): if ($prev_d !== null) echo '</optgroup>'; ?>
-                <optgroup label="<?= wd_h($st['district_name']) ?>">
-              <?php $prev_d = $st['district_name']; endif; ?>
-              <option value="<?= (int)$st['station_id'] ?>" <?= (int)$st['station_id'] === $station ? 'selected' : '' ?>><?= wd_h($st['station_name']) ?></option>
-          <?php endforeach; if ($prev_d !== null) echo '</optgroup>'; ?>
-        </select>
-      </label>
-      <label>지표
-        <select name="metric">
-          <?php foreach ($METRICS as $k => $m): ?>
-            <option value="<?= $k ?>" <?= $k === $metric_key ? 'selected' : '' ?>><?= wd_h($m['label']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
+    <div class="filter-grid">
+      <div class="filter-col">
+        <div class="filter-card">
+          <div class="fc-head">분석 대상</div>
+          <div class="fc-body">
+            <?php $target_opts = []; foreach ($TARGETS as $k => $label) { $target_opts[$k] = $k === 'all' ? '전체' : $label; } ?>
+            <?= ui_segment('target', $target_opts, $target) ?>
+            <label class="field wd-district"><span>자치구</span>
+              <select name="district">
+                <?php foreach ($districts as $d): ?>
+                  <option value="<?= (int)$d['district_id'] ?>" <?= (int)$d['district_id'] === $district ? 'selected' : '' ?>><?= wd_h($d['district_name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label class="field wd-station"><span>대여소</span>
+              <select name="station">
+                <?php $prev_d = null; foreach ($stations as $st):
+                    if ($st['district_name'] !== $prev_d): if ($prev_d !== null) echo '</optgroup>'; ?>
+                      <optgroup label="<?= wd_h($st['district_name']) ?>">
+                    <?php $prev_d = $st['district_name']; endif; ?>
+                    <option value="<?= (int)$st['station_id'] ?>" <?= (int)$st['station_id'] === $station ? 'selected' : '' ?>><?= wd_h($st['station_name']) ?></option>
+                <?php endforeach; if ($prev_d !== null) echo '</optgroup>'; ?>
+              </select>
+            </label>
+            <p class="fc-note wd-all-note">'전체'는 서울 45개 대여소를 합쳐서 봐요</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>기간<span class="fc-meta"><?= (int)((strtotime($date_to) - strtotime($date_from)) / 86400) + 1 ?>일</span></summary>
+          <div class="fc-body">
+            <div class="date-range">
+              <input type="date" name="date_from" id="wdf" value="<?= wd_h($date_from) ?>" min="<?= wd_h($data_min) ?>" max="<?= wd_h($data_max) ?>">
+              <span class="tilde">~</span>
+              <input type="date" name="date_to" id="wdt" value="<?= wd_h($date_to) ?>" min="<?= wd_h($data_min) ?>" max="<?= wd_h($data_max) ?>">
+            </div>
+            <p class="fc-sub">빠른 선택</p>
+            <div class="chips">
+              <?php foreach ($SEASONS as $name => [$f, $t]):
+                  $ff = $data_year . '-' . $f; $tt = $data_year . '-' . $t; ?>
+                <button type="button" class="chip <?= $ff === $date_from && $tt === $date_to ? 'on' : '' ?>" data-from="<?= wd_h($ff) ?>" data-to="<?= wd_h($tt) ?>"><span><?= $name ?></span></button>
+              <?php endforeach; ?>
+              <button type="button" class="chip <?= $date_from === $data_min && $date_to === $data_max ? 'on' : '' ?>" data-from="<?= wd_h($data_min) ?>" data-to="<?= wd_h($data_max) ?>"><span>1년</span></button>
+            </div>
+          </div>
+        </details>
+        <details class="filter-card" open>
+          <summary>지표</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($METRICS as $k => $m): ?>
+              <?= ui_chip('radio', 'metric', $k, $m['label'], $k === $metric_key) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
+
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>이동평균 기간</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($WINDOWS as $n): ?>
+              <?= ui_chip('radio', 'win', $n, $n . '일', $n === $win) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+        <details class="filter-card" open>
+          <summary>표에 보일 열<span class="fc-meta"><?= count($show) ?>개</span></summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($COLUMNS as $k => $label): ?>
+              <?= ui_chip('checkbox', 'show[]', $k, $label, in_array($k, $show, true)) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
     </div>
-    <div class="row">
-      <label>기간
-        <input type="date" name="date_from" value="<?= wd_h($date_from) ?>" min="<?= wd_h($data_min) ?>" max="<?= wd_h($data_max) ?>">
-        ~
-        <input type="date" name="date_to" value="<?= wd_h($date_to) ?>" min="<?= wd_h($data_min) ?>" max="<?= wd_h($data_max) ?>">
-      </label>
-      <span class="wd-quick">빠른 기간
-        <?php foreach ($SEASONS as $name => [$f, $t]): ?>
-          <button type="button" onclick="location.href='<?= wd_h(wd_season_url($data_year . '-' . $f, $data_year . '-' . $t)) ?>'"><?= $name ?></button>
-        <?php endforeach; ?>
-        <button type="button" onclick="location.href='<?= wd_h(wd_season_url($data_min, $data_max)) ?>'">1년</button>
-      </span>
-    </div>
-    <div class="row">
-      <span>이동평균
-        <span class="wd-radios">
-          <?php foreach ($WINDOWS as $n): ?>
-            <label><input type="radio" name="win" value="<?= $n ?>" <?= $n === $win ? 'checked' : '' ?>> <?= $n ?>일</label>
-          <?php endforeach; ?>
-        </span>
-      </span>
-      <span>표에 보일 열
-        <span class="wd-radios">
-          <?php foreach ($COLUMNS as $k => $label): ?>
-            <label><input type="checkbox" name="show[]" value="<?= $k ?>" <?= in_array($k, $show, true) ? 'checked' : '' ?>> <?= wd_h($label) ?></label>
-          <?php endforeach; ?>
-        </span>
-      </span>
-      <button type="submit">조회</button>
-      <button type="button" onclick="location.href='window.php'">초기화</button>
-    </div>
+    <?php
+    $wd_tags = [[$target_name, 'green'], [$metric['label'], 'gray'],
+                [str_replace('-', '.', $date_from) . ' – ' . str_replace('-', '.', $date_to), 'gray'], [$win . '일 이동평균', 'gray']];
+    ?>
+    <?= ui_action_bar($wd_tags, 'window.php', '조회하기', $summary ? $summary['days'] . '일' : null) ?>
   </form>
 
-  <?php if ($notice): ?><p class="msg notice"><?= wd_h($notice) ?></p><?php endif; ?>
-  <?php if ($error): ?><p class="msg error"><?= wd_h($error) ?></p><?php endif; ?>
+  <?php if ($notice): ?><?= ui_msg('notice', $notice) ?><?php endif; ?>
+  <?php if ($error): ?><?= ui_msg('error', $error) ?><?php endif; ?>
 
   <?php if ($summary): $p = $summary['peak']; $lo = $summary['low']; $c = $summary['corr']; ?>
   <!-- 작성자: 왕은서 — 요약 숫자 -->
   <section class="kpis">
-    <div class="kpi"><span><?= wd_h($target_name) ?> · 기간 합계</span><strong><?= $fmt($summary['total'], $metric['dec']) ?></strong><small><?= $metric['unit'] ?> · 기록 <?= $summary['observed_days'] ?>/<?= $summary['days'] ?>일</small></div>
-    <div class="kpi"><span>하루 평균</span><strong><?= $fmt($summary['avg'], $metric['dec'] ?: 1) ?></strong><small><?= $metric['unit'] ?></small></div>
-    <div class="kpi"><span><?= $win ?>일 이동평균 최고</span><strong><?= $fmt($p['ma'], 1) ?></strong><small><?= wd_h(substr($p['rent_date'], 5)) ?> · 최저 <?= $fmt($lo['ma'], 1) ?> (<?= wd_h(substr($lo['rent_date'], 5)) ?>)</small></div>
-    <div class="kpi"><span>기온과 상관계수</span><strong><?= $c === null ? '-' : $fmt($c, 2) ?></strong>
-      <small><?= $c === null ? '' : ($c >= 0.3 ? '따뜻할수록 많이 탐' : ($c <= -0.3 ? '추울수록 많이 탐' : '뚜렷한 관계 없음')) ?></small></div>
+    <div class="kpi"><span class="k-ico"><?= ui_icon('sum', 20) ?></span><div class="k-text"><span>기간 합계</span><strong><?= $fmt($summary['total'], $metric['dec']) ?></strong><small><?= $metric['unit'] ?></small>
+      <span class="k-sub">기록 <?= $summary['observed_days'] ?>/<?= $summary['days'] ?>일</span></div></div>
+    <div class="kpi"><span class="k-ico ico-blue"><?= ui_icon('calendar', 20) ?></span><div class="k-text"><span>하루 평균</span><strong><?= $fmt($summary['avg'], $metric['dec'] ?: 1) ?></strong><small><?= $metric['unit'] ?></small></div></div>
+    <div class="kpi"><span class="k-ico ico-yellow"><?= ui_icon('up', 20) ?></span><div class="k-text"><span><?= $win ?>일 이동평균 최고 · <?= wd_h(substr($p['rent_date'], 5)) ?></span><strong><?= $fmt($p['ma'], 1) ?></strong>
+      <span class="k-sub">최저 <?= $fmt($lo['ma'], 1) ?> (<?= wd_h(substr($lo['rent_date'], 5)) ?>)</span></div></div>
+    <div class="kpi"><span class="k-ico ico-orange"><?= ui_icon('thermo', 20) ?></span><div class="k-text"><span>기온 × 이용량 상관계수</span><strong><?= $c === null ? '-' : 'r = ' . $fmt($c, 2) ?></strong>
+      <span class="k-sub"><?= $c === null ? '' : ($c >= 0.3 ? '따뜻할수록 많이 탐' : ($c <= -0.3 ? '추울수록 많이 탐' : '뚜렷한 관계 없음')) ?></span></div></div>
   </section>
 
   <!-- 작성자: 왕은서 — 추세 그래프 -->
   <section class="panel">
-    <h3><?= wd_h($target_name) ?> · <?= wd_h($metric['label']) ?> 추세</h3>
+    <div class="card-head"><div class="ch-text"><h3><?= wd_h($target_name) ?> · <?= wd_h($metric['label']) ?> 추세</h3>
+      <p><?= wd_h($date_from) ?> ~ <?= wd_h($date_to) ?> · 선 = <?= $win ?>일 이동평균</p></div></div>
     <?= wd_chart($rows, $win, $metric['unit']) ?>
   </section>
 
   <!-- 작성자: 왕은서 — 날짜별 표 (윈도우 함수 결과) -->
   <section class="panel">
-    <h3>날짜별 값 <small class="wd-sub"><?= $summary['days'] ?>일</small></h3>
-    <div class="wd-table-wrap">
+    <div class="card-head"><div class="ch-text"><h3>날짜별 값<span class="accent"><?= $summary['days'] ?>일</span></h3>
+      <p>주말·공휴일은 날짜가 빨간색이에요 · 이동평균 옆 (n일치)는 앞쪽 데이터가 모자란 날</p></div></div>
+    <div class="table-wrap wd-table-wrap">
       <table class="result">
         <thead>
           <tr>
             <th>날짜</th><th>날씨</th>
             <th class="num"><?= wd_h($metric['label']) ?></th>
             <th class="num"><?= $win ?>일 이동평균</th>
-            <?php if (in_array('diff', $show, true)): ?><th class="num">전일 대비</th><?php endif; ?>
+            <?php if (in_array('diff', $show, true)): ?><th>전일 대비</th><?php endif; ?>
             <?php if (in_array('cum', $show, true)): ?><th class="num">누적합</th><?php endif; ?>
-            <?php if (in_array('temp', $show, true)): ?><th class="num">평균기온</th><th class="num">기온 <?= $win ?>일 평균</th><?php endif; ?>
+            <?php if (in_array('temp', $show, true)): ?><th>평균기온</th><th class="num">기온 <?= $win ?>일 평균</th><?php endif; ?>
           </tr>
         </thead>
         <tbody>
@@ -438,20 +434,22 @@ function wd_season_url($from, $to) {
               $diff = ($r['val'] === null || $r['prev_val'] === null) ? null : (float)$r['val'] - (float)$r['prev_val'];
               $rate = ($diff === null || (float)$r['prev_val'] == 0) ? null : $diff / (float)$r['prev_val'] * 100; ?>
             <tr class="<?= $r['day_type'] === '휴일' ? 'wd-wkend' : '' ?>">
-              <td><?= wd_h($r['rent_date']) ?> (<?= wd_h($r['day_name']) ?>)</td>
-              <td><?= wd_h($r['weather_type'] ?? '-') ?><?= (float)$r['precipitation'] > 0 ? ' <span class="wd-sub">' . $fmt($r['precipitation'], 1) . 'mm</span>' : '' ?></td>
-              <td class="num"><?= $fmt($r['val'], $metric['dec']) ?></td>
-              <td class="num"><?= $fmt($r['ma'], 1) ?><?= (int)$r['ma_days'] < $win ? ' <span class="wd-partial">(' . (int)$r['ma_days'] . '일치)</span>' : '' ?></td>
+              <td class="nowrap"><strong><?= wd_h($r['rent_date']) ?></strong> <span class="muted"><?= wd_h(mb_substr($r['day_name'], 0, 1)) ?></span></td>
+              <td class="nowrap"><?= $r['weather_type'] ? ui_tag($r['weather_type'], ui_weather_tone($r['weather_type'])) : '-' ?><?= (float)$r['precipitation'] > 0 ? ' <span class="wd-sub">' . $fmt($r['precipitation'], 1) . 'mm</span>' : '' ?></td>
+              <td class="num"><strong><?= $fmt($r['val'], $metric['dec']) ?></strong></td>
+              <td class="num st-ok"><?= $fmt($r['ma'], 1) ?><?= (int)$r['ma_days'] < $win ? ' <span class="wd-partial">(' . (int)$r['ma_days'] . '일치)</span>' : '' ?></td>
               <?php if (in_array('diff', $show, true)): ?>
-                <td class="num <?= $diff === null ? '' : ($diff >= 0 ? 'wd-up' : 'wd-down') ?>">
-                  <?= $diff === null ? '-' : (($diff > 0 ? '+' : '') . $fmt($diff, $metric['dec'])) ?>
-                  <?php if ($rate !== null): ?><span class="wd-sub">(<?= ($rate > 0 ? '+' : '') . $fmt($rate, 1) ?>%)</span><?php endif; ?>
+                <td class="nowrap">
+                  <?php if ($diff === null): ?><span class="muted">-</span>
+                  <?php else: ?><?= ui_tag(($diff >= 0 ? '▲ ' : '▼ ') . $fmt(abs($diff), $metric['dec']), $diff >= 0 ? 'green' : 'red', false) ?>
+                    <?php if ($rate !== null): ?><span class="wd-sub"><?= ($rate > 0 ? '+' : '') . $fmt($rate, 1) ?>%</span><?php endif; ?>
+                  <?php endif; ?>
                 </td>
               <?php endif; ?>
-              <?php if (in_array('cum', $show, true)): ?><td class="num"><?= $fmt($r['cum'], $metric['dec']) ?></td><?php endif; ?>
+              <?php if (in_array('cum', $show, true)): ?><td class="num muted"><?= $fmt($r['cum'], $metric['dec']) ?></td><?php endif; ?>
               <?php if (in_array('temp', $show, true)): ?>
-                <td class="num"><?= $r['avg_temp'] === null ? '-' : $fmt($r['avg_temp'], 1) . '℃' ?></td>
-                <td class="num"><?= $r['temp_ma'] === null ? '-' : $fmt($r['temp_ma'], 1) . '℃' ?></td>
+                <td><?= $r['avg_temp'] === null ? '-' : ui_tag($fmt($r['avg_temp'], 1) . '℃', ui_temp_tone($r['avg_temp'])) ?></td>
+                <td class="num muted"><?= $r['temp_ma'] === null ? '-' : $fmt($r['temp_ma'], 1) . '℃' ?></td>
               <?php endif; ?>
             </tr>
           <?php endforeach; ?>
@@ -460,21 +458,30 @@ function wd_season_url($from, $to) {
     </div>
   </section>
   <?php elseif (!$error): ?>
-    <p class="msg notice">조건에 맞는 데이터가 없어요. 기간이나 대상을 바꿔 보세요.</p>
+    <?= ui_msg('notice', '조건에 맞는 데이터가 없어요. 기간이나 대상을 바꿔 보세요.') ?>
   <?php endif; ?>
 </main>
 
 <script>
 // 작성자: 왕은서 — 대상에 따라 자치구/대여소 선택 상자만 보이게 (화면 편의 기능, 서버에서도 다시 검사함)
+//   화면 연결: 정하윤 — 빠른 기간 칩은 날짜 칸만 채우고 [조회하기]로 검색
 (function () {
   var form = document.getElementById('wd-form');
   function sync() {
     var t = form.querySelector('input[name=target]:checked').value;
     form.querySelector('.wd-district').classList.toggle('wd-hidden', t !== 'district');
     form.querySelector('.wd-station').classList.toggle('wd-hidden', t !== 'station');
+    form.querySelector('.wd-all-note').classList.toggle('wd-hidden', t !== 'all');
   }
   form.querySelectorAll('input[name=target]').forEach(function (el) { el.addEventListener('change', sync); });
   sync();
+  var f = document.getElementById('wdf'), t = document.getElementById('wdt');
+  form.querySelectorAll('[data-from]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      f.value = b.getAttribute('data-from'); t.value = b.getAttribute('data-to');
+      form.querySelectorAll('[data-from]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    });
+  });
 })();
 </script>
 <?php require_once __DIR__ . '/footer.php'; ?>

@@ -251,131 +251,196 @@ if ($is_admin && valid_date($_GET['edit'] ?? '')) {
 $flash = $_SESSION['weather_flash'] ?? '';
 unset($_SESSION['weather_flash']);
 $back_url = 'weather_manage.php?' . $_SESSION['weather_query'];
+// 작성자: 정하윤 — 화면용 값 ('선택한 조건' 태그, 빠른 기간, 강수량 칩)
+$BAND_TONE = ['영하' => 'sky', '0~10' => 'sky', '10~20' => 'yellow', '20~28' => 'orange', '28+' => 'red'];
+$RAIN_OPTS = ['' => '전체', '0.1' => '비 온 날', '10' => '10mm 이상', '30' => '30mm 이상'];
+if ($min_rain !== '' && !isset($RAIN_OPTS[(string)$min_rain])) {
+    $RAIN_OPTS[(string)$min_rain] = $min_rain . 'mm 이상';      // 주소로 직접 넣은 값도 칩으로 보여주기
+}
+$QUICK = ['봄' => ['2024-03-01', '2024-05-31'], '여름' => ['2024-06-01', '2024-08-31'], '가을' => ['2024-09-01', '2024-11-30'],
+          '겨울' => ['2024-12-01', '2024-12-31'], '1년' => ['2024-01-01', '2024-12-31']];
+$period_days = (int)((strtotime($date_to) - strtotime($date_from)) / 86400) + 1;
+$tags = [[str_replace('-', '.', $date_from) . ' – ' . substr(str_replace('-', '.', $date_to), 5), 'gray']];
+if (count($types_sel) === count($WEATHER_TYPES)) {
+    $tags[] = ['날씨 전체', 'gray'];
+} else {
+    foreach ($types_sel as $t) { $tags[] = [$t, ui_weather_tone($t)]; }
+}
+$tags[] = $temp_band !== '' ? [$temp_band . ($temp_band === '영하' ? '' : '℃'), $BAND_TONE[$temp_band]] : ['기온 전체', 'gray'];
+$tags[] = $min_rain !== '' ? ['강수 ' . $min_rain . 'mm 이상', 'blue'] : ['강수량 전체', 'gray'];
 ?>
 <main class="container">
-  <h2>날씨 기록 관리</h2>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>날씨 관리</h2>
+      <p class="lead">기간과 조건으로 일별 날씨 기록을 조회하고, 잘못된 값은 바로 수정합니다</p>
+    </div>
+    <span class="badge-pill <?= $is_admin ? '' : 'gray' ?>"><?= ui_icon('lock', 13) ?><?= $is_admin ? '관리자 · 수정 가능' : '조회 전용 · 수정은 관리자만' ?></span>
+  </div>
 
-  <?php if ($flash !== ''): ?><p class="msg success"><?= h($flash) ?></p><?php endif; ?>
-  <?php if ($date_error !== ''): ?><p class="msg notice"><?= h($date_error) ?></p><?php endif; ?>
-  <?php foreach ($edit_errors as $e): ?><p class="msg error"><?= h($e) ?></p><?php endforeach; ?>
+  <?php if ($flash !== ''): ?><?= ui_msg('success', $flash) ?><?php endif; ?>
+  <?php if ($date_error !== ''): ?><?= ui_msg('notice', $date_error) ?><?php endif; ?>
+  <?php foreach ($edit_errors as $e): ?><?= ui_msg('error', $e) ?><?php endforeach; ?>
 
   <?php if ($edit_row): ?>
-  <!-- 작성자: 정서진 — 수정 폼 (관리자만 보임) -->
-  <form method="post" action="<?= h($back_url) ?>" class="search-form">
-    <input type="hidden" name="action" value="update">
-    <input type="hidden" name="csrf" value="<?= h($_SESSION['weather_csrf']) ?>">
-    <input type="hidden" name="weather_date" value="<?= h($edit_row['weather_date']) ?>">
-    <div class="row">
-      <strong><?= h($edit_row['weather_date']) ?> 수정</strong>
-      <span class="count">현재 날씨: <?= h($edit_row['weather_type']) ?> · 기온 구간: <?= h($edit_row['temp_band']) ?>
-        (날씨·기온 구간은 저장하면 자동으로 다시 계산돼요)</span>
-    </div>
-    <div class="row">
-      <?php foreach ($EDIT_FIELDS as $col => [$label, $min, $max, $nullable]): ?>
-        <label><?= h($label) ?>
-          <input type="number" name="<?= $col ?>" step="0.1" min="<?= $min ?>" max="<?= $max ?>"
-                 value="<?= h($edit_row[$col] ?? '') ?>" <?= $nullable ? '' : 'required' ?> style="width:90px">
-        </label>
-      <?php endforeach; ?>
-    </div>
-    <div class="row">
-      <button type="submit">수정 저장</button>
-      <button type="button" onclick="location.href='<?= h($back_url) ?>'">취소</button>
-    </div>
-  </form>
+  <!-- 작성자: 정서진 — 수정 폼 (관리자만 보임) / 화면: 정하윤 -->
+  <section class="panel">
+    <form method="post" action="<?= h($back_url) ?>">
+      <input type="hidden" name="action" value="update">
+      <input type="hidden" name="csrf" value="<?= h($_SESSION['weather_csrf']) ?>">
+      <input type="hidden" name="weather_date" value="<?= h($edit_row['weather_date']) ?>">
+      <div class="card-head">
+        <div class="ch-text"><h3><?= h($edit_row['weather_date']) ?> 수정</h3>
+          <p>날씨·기온 구간은 저장하면 자동으로 다시 계산돼요</p></div>
+        <?= ui_tag('현재 ' . $edit_row['weather_type'], ui_weather_tone($edit_row['weather_type'])) ?>
+        <?= ui_tag('기온 구간 ' . $edit_row['temp_band'], $BAND_TONE[$edit_row['temp_band']] ?? 'gray') ?>
+      </div>
+      <div class="filter-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+        <?php foreach ($EDIT_FIELDS as $col => [$label, $min, $max, $nullable]): ?>
+          <label class="field"><span><?= h($label) ?></span>
+            <input type="number" name="<?= $col ?>" step="0.1" min="<?= $min ?>" max="<?= $max ?>"
+                   value="<?= h($edit_row[$col] ?? '') ?>" <?= $nullable ? '' : 'required' ?>>
+          </label>
+        <?php endforeach; ?>
+      </div>
+      <div class="action-bar" style="padding-left:0;margin-top:8px">
+        <span class="ab-tags"></span>
+        <a class="btn" href="<?= h($back_url) ?>">취소</a>
+        <button type="submit" class="btn btn-primary"><?= ui_icon('check', 18) ?>수정 저장</button>
+      </div>
+    </form>
+  </section>
   <?php endif; ?>
 
-  <!-- 작성자: 정서진 — 검색 폼 -->
-  <form method="get" action="weather_manage.php" class="search-form">
-    <div class="row">
-      <label>기간
-        <input type="date" name="date_from" value="<?= h($date_from) ?>" min="2024-01-01" max="2024-12-31">
-        ~
-        <input type="date" name="date_to" value="<?= h($date_to) ?>" min="2024-01-01" max="2024-12-31">
-      </label>
+  <!-- 작성자: 정서진 — 검색 폼 / 화면: 정하윤 (조건과 [조회하기] 버튼을 한 패널에) -->
+  <form method="get" action="weather_manage.php" class="search-panel" id="weather-search">
+    <div class="filter-grid">
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>기간<span class="fc-meta"><?= $period_days ?>일</span></summary>
+          <div class="fc-body">
+            <div class="date-range">
+              <input type="date" name="date_from" id="wf" value="<?= h($date_from) ?>" min="2024-01-01" max="2024-12-31">
+              <span class="tilde">~</span>
+              <input type="date" name="date_to" id="wt" value="<?= h($date_to) ?>" min="2024-01-01" max="2024-12-31">
+            </div>
+            <p class="fc-sub">빠른 선택</p>
+            <div class="chips">
+              <?php foreach ($QUICK as $label => [$f, $t]): ?>
+                <button type="button" class="chip <?= $f === $date_from && $t === $date_to ? 'on' : '' ?>" data-from="<?= $f ?>" data-to="<?= $t ?>"><span><?= $label ?></span></button>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        </details>
+      </div>
 
-      <span class="group">날씨
-        <?php foreach ($WEATHER_TYPES as $t): ?>
-          <label><input type="checkbox" name="wtype[]" value="<?= h($t) ?>"
-                 <?= in_array($t, $types_sel, true) ? 'checked' : '' ?>> <?= h($t) ?></label>
-        <?php endforeach; ?>
-      </span>
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>날씨</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($WEATHER_TYPES as $t): ?>
+              <?= ui_chip('checkbox', 'wtype[]', $t, $t, in_array($t, $types_sel, true)) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+        <details class="filter-card" open>
+          <summary>강수량</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($RAIN_OPTS as $v => $label): ?>
+              <?= ui_chip('radio', 'min_rain', $v, $label, (string)$v === (string)$min_rain) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
 
-      <label>기온 구간
-        <select name="temp_band">
-          <option value="">전체</option>
-          <?php foreach ($TEMP_BANDS as $b): ?>
-            <option value="<?= h($b) ?>" <?= $b === $temp_band ? 'selected' : '' ?>><?= h($b) ?><?= $b === '영하' ? '' : '℃' ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-
-      <label>강수량
-        <input type="number" name="min_rain" value="<?= h($min_rain) ?>" min="0" step="0.1" style="width:80px"> mm 이상
-      </label>
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>기온 구간</summary>
+          <div class="fc-body"><div class="chips">
+            <?= ui_chip('radio', 'temp_band', '', '전체', $temp_band === '') ?>
+            <?php foreach ($TEMP_BANDS as $b): ?>
+              <?= ui_chip('radio', 'temp_band', $b, $b . ($b === '영하' ? '' : '℃'), $b === $temp_band) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+        <details class="filter-card" <?= $sort !== 'date_asc' ? 'open' : '' ?>>
+          <summary>정렬<span class="fc-meta"><?= h($SORT_LABEL[$sort]) ?></span></summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($SORT_LABEL as $v => $label): ?>
+              <?= ui_chip('radio', 'sort', $v, $label, $v === $sort) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
     </div>
 
-    <div class="row">
-      <span class="group">정렬
-        <?php foreach ($SORT_LABEL as $v => $label): ?>
-          <label><input type="radio" name="sort" value="<?= $v ?>" <?= $v === $sort ? 'checked' : '' ?>> <?= $label ?></label>
-        <?php endforeach; ?>
-      </span>
-
-      <button type="submit" name="search" value="1">검색</button>
-      <button type="button" onclick="location.href='weather_manage.php'">초기화</button>
-    </div>
+    <?= ui_action_bar($tags, 'weather_manage.php', '조회하기', (int)$summary['days'] . '일', 'name="search" value="1"') ?>
   </form>
 
-  <p class="count">
-    검색 결과 <strong><?= (int)$summary['days'] ?></strong>일
-    <?php if ((int)$summary['days'] > 0): ?>
-      · 평균기온 <?= h($summary['avg_temp']) ?>℃
-      · 강수량 합계 <?= h($summary['rain_sum']) ?>mm
-      · 비/눈 온 날 <?= (int)$summary['wet_days'] ?>일
-    <?php endif; ?>
-    <?php if (!$is_admin): ?> · 수정은 관리자만 할 수 있어요<?php endif; ?>
-  </p>
+  <!-- 요약 -->
+  <section class="kpis">
+    <div class="kpi"><span class="k-ico"><?= ui_icon('calendar', 20) ?></span><div class="k-text"><span>조회 일수</span><strong><?= (int)$summary['days'] ?></strong><small>일</small></div></div>
+    <div class="kpi"><span class="k-ico ico-orange"><?= ui_icon('thermo', 20) ?></span><div class="k-text"><span>평균 기온</span><strong><?= $summary['days'] ? h($summary['avg_temp']) : '-' ?></strong><small>℃</small></div></div>
+    <div class="kpi"><span class="k-ico ico-blue"><?= ui_icon('rain', 20) ?></span><div class="k-text"><span>강수량 합계</span><strong><?= $summary['days'] ? h($summary['rain_sum']) : '-' ?></strong><small>mm</small></div></div>
+    <div class="kpi"><span class="k-ico ico-sky"><?= ui_icon('drop', 20) ?></span><div class="k-text"><span>비·눈 온 날</span><strong><?= (int)$summary['wet_days'] ?></strong><small>일</small></div></div>
+  </section>
 
-  <table class="result">
-    <thead>
-      <tr>
-        <th>날짜</th><th>요일</th><th>날씨</th><th>기온 구간</th>
-        <th class="num">평균(℃)</th><th class="num">최저</th><th class="num">최고</th>
-        <th class="num">강수(mm)</th><th class="num">강수 시간</th>
-        <th class="num">습도(%)</th><th class="num">풍속</th><th class="num">전운량</th>
-        <th class="num">새 눈(cm)</th><th class="num">쌓인 눈</th>
-        <?php if ($is_admin): ?><th></th><?php endif; ?>
-      </tr>
-    </thead>
-    <tbody>
-      <?php if (count($rows) === 0): ?>
-        <tr><td colspan="<?= $is_admin ? 15 : 14 ?>" class="empty">조건에 맞는 날씨 기록이 없습니다.</td></tr>
-      <?php else: foreach ($rows as $r): ?>
-        <tr>
-          <td><?= h($r['weather_date']) ?></td>
-          <td class="<?= $r['day_type'] === '휴일' ? 'st-warn' : '' ?>"
-              title="<?= h($r['holiday_name'] ?? '') ?>"><?= h($r['day_name']) ?><?= $r['holiday_name'] ? ' (' . h($r['holiday_name']) . ')' : '' ?></td>
-          <td><?= h($r['weather_type']) ?></td>
-          <td><?= h($r['temp_band']) ?></td>
-          <td class="num"><?= h($r['avg_temp']) ?></td>
-          <td class="num"><?= h($r['min_temp'] ?? '-') ?></td>
-          <td class="num"><?= h($r['max_temp'] ?? '-') ?></td>
-          <td class="num"><?= h($r['precipitation']) ?></td>
-          <td class="num"><?= h($r['rain_hours']) ?></td>
-          <td class="num"><?= h($r['avg_humidity'] ?? '-') ?></td>
-          <td class="num"><?= h($r['avg_wind'] ?? '-') ?></td>
-          <td class="num"><?= h($r['avg_cloud'] ?? '-') ?></td>
-          <td class="num"><?= h($r['new_snow_cm']) ?></td>
-          <td class="num"><?= h($r['snow_depth_cm']) ?></td>
-          <?php if ($is_admin): ?>
-            <td><a href="weather_manage.php?<?= h(http_build_query(array_merge($query_keep, ['edit' => $r['weather_date']]))) ?>">수정</a></td>
-          <?php endif; ?>
-        </tr>
-      <?php endforeach; endif; ?>
-    </tbody>
-  </table>
+  <section class="panel">
+    <div class="card-head">
+      <div class="ch-text"><h3>조회 결과<span class="accent"><?= (int)$summary['days'] ?>일</span></h3>
+        <p><?= h(implode(' · ', array_map(function ($t) { return $t[0]; }, $tags))) ?></p></div>
+      <span class="muted" style="font-size:12px"><?= $is_admin ? '행의 [수정]을 눌러 값을 바꿀 수 있어요' : '수정은 관리자만 할 수 있어요' ?></span>
+    </div>
+    <div class="table-wrap">
+      <table class="result">
+        <thead>
+          <tr>
+            <th>날짜</th><th>날씨</th><th>평균기온</th><th class="num">최저 / 최고</th>
+            <th>강수량</th><th class="num">강수 시간</th><th>습도</th><th>풍속</th>
+            <th class="num">전운량</th><th class="num">새 눈 / 쌓인 눈</th>
+            <?php if ($is_admin): ?><th>관리</th><?php endif; ?>
+          </tr>
+        </thead>
+        <tbody>
+          <?php if (count($rows) === 0): ?>
+            <tr><td colspan="<?= $is_admin ? 11 : 10 ?>" class="empty">조건에 맞는 날씨 기록이 없습니다.</td></tr>
+          <?php else: foreach ($rows as $r): ?>
+            <tr class="<?= ($edit_row && $edit_row['weather_date'] === $r['weather_date']) ? 'is-selected' : '' ?>">
+              <td class="nowrap"><strong><?= h($r['weather_date']) ?></strong>
+                <span class="<?= $r['day_type'] === '휴일' ? 'st-warn' : 'muted' ?>" title="<?= h($r['holiday_name'] ?? '') ?>"> <?= h(mb_substr($r['day_name'], 0, 1)) ?></span>
+                <?php if ($r['holiday_name']): ?><?= ui_tag($r['holiday_name'], 'red', false) ?><?php endif; ?></td>
+              <td><?= ui_tag($r['weather_type'], ui_weather_tone($r['weather_type'])) ?></td>
+              <td><?= ui_tag($r['avg_temp'] . '℃', $BAND_TONE[$r['temp_band']] ?? ui_temp_tone($r['avg_temp'])) ?></td>
+              <td class="num muted"><?= h($r['min_temp'] ?? '-') ?> / <?= h($r['max_temp'] ?? '-') ?></td>
+              <td><?= ui_tag($r['precipitation'] . 'mm', ui_rain_tone($r['precipitation'])) ?></td>
+              <td class="num muted"><?= h($r['rain_hours']) ?>h</td>
+              <td><?= $r['avg_humidity'] === null ? '-' : ui_tag($r['avg_humidity'] . '%', 'gray', false) ?></td>
+              <td><?= $r['avg_wind'] === null ? '-' : ui_tag($r['avg_wind'] . ' m/s', 'gray', false) ?></td>
+              <td class="num muted"><?= h($r['avg_cloud'] ?? '-') ?></td>
+              <td class="num muted"><?= h($r['new_snow_cm']) ?> / <?= h($r['snow_depth_cm']) ?></td>
+              <?php if ($is_admin): ?>
+                <td><a class="btn btn-sm" href="weather_manage.php?<?= h(http_build_query(array_merge($query_keep, ['edit' => $r['weather_date']]))) ?>">수정</a></td>
+              <?php endif; ?>
+            </tr>
+          <?php endforeach; endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </main>
+
+<script>
+// 작성자: 정하윤 — 빠른 기간 칩: 누르면 시작일·종료일 칸을 채운다 (검색은 [조회하기]로)
+(function () {
+  var f = document.getElementById('wf'), t = document.getElementById('wt');
+  document.querySelectorAll('#weather-search [data-from]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      f.value = b.getAttribute('data-from'); t.value = b.getAttribute('data-to');
+      document.querySelectorAll('#weather-search [data-from]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    });
+  });
+})();
+</script>
 <?php
 if (file_exists(__DIR__ . '/footer.php')) {
     require_once __DIR__ . '/footer.php';

@@ -208,149 +208,178 @@ $metric = $METRICS[$metric_key];
 $fmt = function ($n, $dec = 0) { return $n === null ? '-' : number_format((float)$n, $dec); };
 $weather_label = $WEATHERS[$weather];
 ?>
-<style>
-/* 작성자: 왕은서 — 랭킹 페이지 전용 스타일 (.rk- 접두어로 다른 페이지와 겹치지 않게) */
-.rk-page .rk-form .row { gap: 14px 26px; }
-.rk-page .rk-form .row + .row { margin-top: 14px; }
-.rk-page .rk-form label { display: inline-flex; align-items: center; gap: 6px; }
-.rk-page .rk-form .rk-radios { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
-.rk-page .rk-form input[type=number] { width: 70px; }
-.rk-page .rk-help { color: var(--muted); font-size: 12px; margin-top: 8px; }
-.rk-page .rk-summary { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
-.rk-page .rk-summary strong { color: var(--green-dark); }
-.rk-page .rk-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); gap: 14px; }
-.rk-page .rk-groups.rk-single { grid-template-columns: 1fr; }
-.rk-page .rk-group h3 { display: flex; justify-content: space-between; align-items: baseline; }
-.rk-page .rk-group h3 small { color: var(--muted); font-weight: 400; font-size: 12px; }
-.rk-page .rk-medal { display: inline-block; min-width: 26px; text-align: center; font-weight: 700; border-radius: 6px; padding: 1px 4px; }
-.rk-page .rk-m1 { background: #fde68a; }
-.rk-page .rk-m2 { background: #e5e7eb; }
-.rk-page .rk-m3 { background: #fcd9bd; }
-.rk-page .rk-bar-track { display: inline-block; width: 60px; height: 8px; background: #eef2ef; border-radius: 4px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
-.rk-page .rk-bar-fill { display: block; height: 100%; background: var(--green); }
-.rk-page .rk-tag { font-size: 11px; color: var(--green-dark); background: #e8f5ec; border-radius: 999px; padding: 1px 6px; margin-left: 4px; }
-.rk-page .rk-sub { color: var(--muted); font-size: 12px; }
-.rk-page .rk-table-wrap { overflow-x: auto; }
-.rk-page table.result td, .rk-page table.result th { white-space: nowrap; }
-.rk-page table.result td:nth-child(2) { white-space: normal; min-width: 140px; }
-</style>
-
 <main class="container rk-page">
-  <h2>대여소 랭킹</h2>
-  <p class="lead">날씨·기간 조건에 맞는 날만 모아 대여소 순위를 매겨요. 전체 순위와 자치구 안 순위를 함께 계산해요.</p>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>대여소 랭킹</h2>
+      <p class="lead">날씨·기간 조건에 맞는 날만 모아 대여소 순위를 매겨요 · 전체 순위와 자치구 안 순위를 함께 계산해요 (RANK() OVER …)</p>
+    </div>
+  </div>
 
-  <!-- 작성자: 왕은서 — 조건 입력 폼 (지침 2-(5) 다양한 입력 컨트롤) -->
-  <form class="search-form rk-form" method="get" action="ranking.php">
+  <!-- 작성자: 왕은서 — 조건 입력 폼 (지침 2-(5) 다양한 입력 컨트롤) / 화면: 정하윤 -->
+  <form class="search-panel rk-form" method="get" action="ranking.php">
     <input type="hidden" name="search" value="1">
-    <div class="row">
-      <label>날씨
-        <select name="weather">
-          <?php foreach ($WEATHERS as $k => $label): ?>
-            <option value="<?= rk_h($k) ?>" <?= $k === $weather ? 'selected' : '' ?>><?= rk_h($label) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label>순위 기준
-        <select name="metric">
-          <?php foreach ($METRICS as $k => $m): ?>
-            <option value="<?= $k ?>" <?= $k === $metric_key ? 'selected' : '' ?>><?= rk_h($m['label']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label>기간
-        <input type="date" name="date_from" value="<?= rk_h($date_from) ?>" min="<?= rk_h($data_min) ?>" max="<?= rk_h($data_max) ?>">
-        ~
-        <input type="date" name="date_to" value="<?= rk_h($date_to) ?>" min="<?= rk_h($data_min) ?>" max="<?= rk_h($data_max) ?>">
-      </label>
+    <div class="filter-grid">
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>날씨</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($WEATHERS as $k => $label): ?>
+              <?= ui_chip('radio', 'weather', $k, $k === 'all' ? '전체' : $label, $k === $weather) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+        <details class="filter-card" open>
+          <summary>기간<span class="fc-meta"><?= (int)((strtotime($date_to) - strtotime($date_from)) / 86400) + 1 ?>일</span></summary>
+          <div class="fc-body">
+            <div class="date-range">
+              <input type="date" name="date_from" value="<?= rk_h($date_from) ?>" min="<?= rk_h($data_min) ?>" max="<?= rk_h($data_max) ?>">
+              <span class="tilde">~</span>
+              <input type="date" name="date_to" value="<?= rk_h($date_to) ?>" min="<?= rk_h($data_min) ?>" max="<?= rk_h($data_max) ?>">
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>순위 기준</summary>
+          <div class="fc-body">
+            <div class="chips">
+              <?php foreach ($METRICS as $k => $m): ?>
+                <?= ui_chip('radio', 'metric', $k, $m['label'], $k === $metric_key) ?>
+              <?php endforeach; ?>
+            </div>
+            <p class="fc-note">날씨 유지율 = 고른 날씨의 하루 평균 ÷ 같은 기간 전체 하루 평균 × 100</p>
+          </div>
+        </details>
+        <div class="filter-card">
+          <div class="fc-head">순위 범위</div>
+          <div class="fc-body"><?= ui_segment('scope', $SCOPES, $scope) ?></div>
+        </div>
+      </div>
+
+      <div class="filter-col">
+        <div class="filter-card">
+          <div class="fc-head">순위 함수</div>
+          <div class="fc-body">
+            <?= ui_segment('func', array_map(function ($f) { return $f['label']; }, $RANK_FUNCS), $func_key) ?>
+            <p class="fc-note"><?= rk_h($RANK_FUNCS[$func_key]['help']) ?></p>
+          </div>
+        </div>
+        <div class="filter-card">
+          <div class="fc-head">표시 옵션</div>
+          <div class="fc-body">
+            <label class="opt-row"><span>상위 N개</span><input type="number" name="top_n" value="<?= (int)$top_n ?>" min="1" max="45"></label>
+            <label class="opt-row"><span>한강공원 대여소만</span>
+              <span class="switch"><input type="checkbox" name="hangang" value="1" <?= $hangang_only ? 'checked' : '' ?>><span class="track"></span></span></label>
+            <label class="opt-row"><span>자치구</span>
+              <select name="district">
+                <option value="0">전체 자치구</option>
+                <?php foreach ($districts as $d): ?>
+                  <option value="<?= (int)$d['district_id'] ?>" <?= (int)$d['district_id'] === $district ? 'selected' : '' ?>>
+                    <?= rk_h($d['district_name']) ?> (<?= rk_h($d['life_zone']) ?>)
+                  </option>
+                <?php endforeach; ?>
+              </select></label>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="row">
-      <span>범위
-        <span class="rk-radios">
-          <?php foreach ($SCOPES as $k => $label): ?>
-            <label><input type="radio" name="scope" value="<?= $k ?>" <?= $k === $scope ? 'checked' : '' ?>> <?= rk_h($label) ?></label>
-          <?php endforeach; ?>
-        </span>
-      </span>
-      <label>자치구
-        <select name="district">
-          <option value="0">전체 자치구</option>
-          <?php foreach ($districts as $d): ?>
-            <option value="<?= (int)$d['district_id'] ?>" <?= (int)$d['district_id'] === $district ? 'selected' : '' ?>>
-              <?= rk_h($d['district_name']) ?> (<?= rk_h($d['life_zone']) ?> · <?= rk_h($d['district_type']) ?>)
-            </option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-      <label>상위 <input type="number" name="top_n" value="<?= (int)$top_n ?>" min="1" max="45"> 개</label>
-      <label><input type="checkbox" name="hangang" value="1" <?= $hangang_only ? 'checked' : '' ?>> 한강공원 대여소만</label>
-    </div>
-    <div class="row">
-      <span>순위 함수
-        <span class="rk-radios">
-          <?php foreach ($RANK_FUNCS as $k => $f): ?>
-            <label title="<?= rk_h($f['help']) ?>"><input type="radio" name="func" value="<?= $k ?>" <?= $k === $func_key ? 'checked' : '' ?>> <?= $f['label'] ?></label>
-          <?php endforeach; ?>
-        </span>
-      </span>
-      <button type="submit">조회</button>
-      <button type="button" onclick="location.href='ranking.php'">초기화</button>
-    </div>
-    <p class="rk-help"><?= rk_h($RANK_FUNCS[$func_key]['label']) ?>: <?= rk_h($RANK_FUNCS[$func_key]['help']) ?>
-      <?php if ($metric_key === 'retention'): ?> · 날씨 유지율 = <?= rk_h($weather_label) ?> 날 하루 평균 ÷ 같은 기간 전체 하루 평균 × 100<?php endif; ?></p>
+    <?php
+    $rk_tags = [[$weather_label, $weather === 'all' ? 'gray' : ui_weather_tone($weather)], [$metric['label'], 'green'],
+                [$SCOPES[$scope], 'gray'], [$RANK_FUNCS[$func_key]['label'], 'gray'], ['상위 ' . (int)$top_n . '개', 'gray']];
+    if ($hangang_only) { $rk_tags[] = ['한강공원만', 'sky']; }
+    if ($district > 0) { foreach ($districts as $d) { if ((int)$d['district_id'] === $district) { $rk_tags[] = [$d['district_name'], 'green']; } } }
+    ?>
+    <?= ui_action_bar($rk_tags, 'ranking.php', '조회하기', count($rows) . '곳') ?>
   </form>
 
-  <?php if ($notice): ?><p class="msg notice"><?= rk_h($notice) ?></p><?php endif; ?>
-  <?php if ($error): ?><p class="msg error"><?= rk_h($error) ?></p><?php endif; ?>
-
-  <!-- 작성자: 왕은서 — 순위 결과 -->
-  <p class="rk-summary">
-    <strong><?= rk_h($weather_label) ?></strong> · <?= rk_h($date_from) ?> ~ <?= rk_h($date_to) ?> ·
-    <strong><?= rk_h($metric['label']) ?></strong> 기준 <?= rk_h($SCOPES[$scope]) ?> 상위 <?= (int)$top_n ?>개
-    <?= $hangang_only ? '· 한강공원 대여소만' : '' ?> · <?= rk_h($RANK_FUNCS[$func_key]['label']) ?>
-  </p>
+  <?php if ($notice): ?><?= ui_msg('notice', $notice) ?><?php endif; ?>
+  <?php if ($error): ?><?= ui_msg('error', $error) ?><?php endif; ?>
 
   <?php if (!$rows && !$error): ?>
-    <p class="msg notice">조건에 맞는 대여소가 없어요. 기간이나 날씨를 바꿔 보세요.</p>
+    <?= ui_msg('notice', '조건에 맞는 대여소가 없어요. 기간이나 날씨를 바꿔 보세요.') ?>
   <?php endif; ?>
 
+  <?php
+  // 작성자: 정하윤 — 전체 순위일 때 1~3위는 카드로 크게 보여준다
+  $podium = [];
+  if ($scope === 'all' && $rows) {
+      foreach ($rows as $r) {
+          if ((int)$r[$rank_col] <= 3 && count($podium) < 3) { $podium[] = $r; }
+      }
+  }
+  $max_all = $rows ? (max(array_map(function ($r) { return (float)$r['metric_value']; }, $rows)) ?: 1) : 1;
+  ?>
+  <?php if ($podium): ?>
+    <div class="podium">
+      <?php foreach ($podium as $i => $r): $rank = (int)$r[$rank_col]; ?>
+        <section class="panel <?= $i === 0 ? 'first' : '' ?>">
+          <div class="pd-head">
+            <span class="medal m<?= min($rank, 3) ?>"><?= $rank ?></span>
+            <div>
+              <div class="pd-name"><?= rk_h($r['station_name']) ?></div>
+              <div class="pd-tags"><?= ui_tag($r['district_name'], 'gray', false) ?><?= ui_tag('구 안 ' . (int)$r['district_rank'] . '위', 'green', false) ?>
+                <?php if ($r['hangang_park']): ?><?= ui_tag('한강 · ' . $r['hangang_park'], 'sky', false) ?><?php endif; ?></div>
+            </div>
+          </div>
+          <div class="pd-val"><?= $fmt($r['metric_value'], $metric['dec']) ?> <small><?= rk_h($metric['unit']) ?></small></div>
+          <div class="pd-bar"><i style="width:<?= round((float)$r['metric_value'] / $max_all * 100, 1) ?>%"></i></div>
+          <div class="pd-sub"><?= $weather !== 'all' ? rk_h($weather_label) . ' 날 하루 ' . $fmt($r['avg_rent'], 1) . '건 · 평소 ' . $fmt($r['base_avg'], 1) . '건' : '하루 평균 ' . $fmt($r['avg_rent'], 1) . '건' ?> · <?= (int)$r['days'] ?>일</div>
+        </section>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+
+  <!-- 작성자: 왕은서 — 순위 결과 / 화면: 정하윤 -->
   <div class="rk-groups <?= $scope === 'all' ? 'rk-single' : '' ?>">
     <?php foreach ($groups as $group_name => $items):
-        $max_val = max(array_map(function ($r) { return (float)$r['metric_value']; }, $items)) ?: 1; ?>
+        $max_val = max(array_map(function ($r) { return (float)$r['metric_value']; }, $items)) ?: 1;
+        $prev_rank = null; ?>
       <section class="panel rk-group">
-        <h3><?= rk_h($group_name) ?> <small><?= count($items) ?>곳</small></h3>
-        <div class="rk-table-wrap">
+        <div class="card-head">
+          <div class="ch-text"><h3><?= rk_h($group_name === '전체' ? '전체 순위' : $group_name) ?><span class="accent"><?= count($items) ?>곳</span></h3>
+            <p><?= rk_h($weather_label) ?> · <?= rk_h($date_from) ?> ~ <?= rk_h($date_to) ?> · <?= rk_h($metric['label']) ?></p></div>
+        </div>
+        <div class="table-wrap">
           <table class="result">
             <thead>
               <tr>
                 <th>순위</th><th>대여소</th>
                 <?php if ($scope === 'all'): ?><th>자치구</th><?php endif; ?>
-                <th class="num"><?= rk_h($metric['label']) ?></th>
+                <th><?= rk_h($metric['label']) ?></th>
                 <th class="num"><?= $scope === 'district' ? '전체 순위' : '구 안 순위' ?></th>
                 <th class="num">해당 일수</th>
               </tr>
             </thead>
             <tbody>
-              <?php foreach ($items as $r):
+              <?php foreach ($items as $idx => $r):
                   $rank = (int)$r[$rank_col];
-                  $medal = $rank <= 3 ? ' rk-m' . $rank : ''; ?>
-                <tr>
-                  <td><span class="rk-medal<?= $medal ?>"><?= $rank ?></span></td>
-                  <td><?= rk_h($r['station_name']) ?>
-                    <?php if ($r['hangang_park']): ?><span class="rk-tag"><?= rk_h($r['hangang_park']) ?> 한강공원</span><?php endif; ?>
-                    <?php if ($r['status'] === '점검중'): ?><span class="rk-tag st-warn">점검중</span><?php endif; ?>
+                  $next_rank = isset($items[$idx + 1]) ? (int)$items[$idx + 1][$rank_col] : null;
+                  $tie = $rank === $prev_rank || $rank === $next_rank;
+                  $prev_rank = $rank; ?>
+                <tr class="<?= $tie ? 'is-tie' : '' ?>">
+                  <td><span class="rank-badge <?= $tie ? 'tie' : '' ?>"><?= $rank ?>위</span></td>
+                  <td><strong><?= rk_h($r['station_name']) ?></strong>
+                    <?php if ($r['hangang_park']): ?> <?= ui_tag('한강 · ' . $r['hangang_park'], 'sky', false) ?><?php endif; ?>
+                    <?php if ($r['status'] === '점검중'): ?> <?= ui_tag('점검중', 'orange') ?><?php endif; ?>
                   </td>
                   <?php if ($scope === 'all'): ?><td><?= rk_h($r['district_name']) ?></td><?php endif; ?>
-                  <td class="num">
-                    <span class="rk-bar-track"><span class="rk-bar-fill" style="width: <?= round((float)$r['metric_value'] / $max_val * 100, 1) ?>%"></span></span>
-                    <?= $fmt($r['metric_value'], $metric['dec']) ?><?= rk_h($metric['unit']) ?>
+                  <td class="nowrap">
+                    <span class="mini-bar" style="width:140px"><i style="width: <?= round((float)$r['metric_value'] / $max_val * 100, 1) ?>%"></i></span>
+                    <strong><?= $fmt($r['metric_value'], $metric['dec']) ?></strong><small class="muted"><?= rk_h($metric['unit']) ?></small>
                   </td>
-                  <td class="num rk-sub"><?= (int)($scope === 'district' ? $r['overall_rank'] : $r['district_rank']) ?>위</td>
-                  <td class="num rk-sub"><?= (int)$r['days'] ?>일</td>
+                  <td class="num muted"><?= (int)($scope === 'district' ? $r['overall_rank'] : $r['district_rank']) ?>위</td>
+                  <td class="num muted"><?= (int)$r['days'] ?>일</td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
         </div>
+        <?php if ($scope === 'all' && count($items) > 1): ?>
+          <p class="note"><?= ui_icon('info', 15) ?><span>동점(노란 배지)이 있으면 순위 함수마다 다음 순위가 달라져요 · RANK 1,1,3 · DENSE_RANK 1,1,2 · ROW_NUMBER 1,2,3</span></p>
+        <?php endif; ?>
       </section>
     <?php endforeach; ?>
   </div>

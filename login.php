@@ -79,13 +79,20 @@ function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>로그인 · 따릉이 × 날씨</title>
+  <title>로그인 · 따릉이 인사이트</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="login-page">
   <main class="login-box">
-    <h1>따릉이 × 날씨</h1>
-    <p class="sub">2024년 서울 날씨와 따릉이 이용량 분석 · team06 식스센스</p>
+    <!-- 작성자: 정하윤 — 로고 + 서비스 이름 -->
+    <div class="login-brand">
+      <img src="assets/img/logo-mark.png" alt="따릉이">
+      <div>
+        <h1>따릉이 인사이트</h1>
+        <p class="sub">2024년 서울 날씨와 따릉이 이용량 분석 · team06 식스센스</p>
+      </div>
+    </div>
 
     <?php if ($error): ?><p class="msg error"><?= e($error) ?></p><?php endif; ?>
     <?php if ($notice): ?><p class="msg notice"><?= e($notice) ?></p><?php endif; ?>

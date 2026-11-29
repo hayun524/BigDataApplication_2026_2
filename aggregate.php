@@ -213,274 +213,166 @@ function agg_sort_url($target_sort) {
     $query['page'] = 1;
     return 'aggregate.php?' . http_build_query($query);
 }
+// 작성자: 정하윤 — 화면용 값 (빠른 기간, '선택한 조건' 태그)
+$data_year = substr($data_min_date, 0, 4);
+$QUICK = ['봄' => ["$data_year-03-01", "$data_year-05-31"], '여름' => ["$data_year-06-01", "$data_year-08-31"],
+          '가을' => ["$data_year-09-01", "$data_year-11-30"], '겨울' => ["$data_year-12-01", "$data_year-12-31"],
+          '1년' => [$data_min_date, $data_max_date]];
+$period_days = (int)((strtotime($date_to) - strtotime($date_from)) / 86400) + 1;
+$tags = [];
+$tags[] = count($selected_groups) >= 2 ? [implode(' → ', $selected_labels), 'green'] : ['묶는 기준 2개 이상 필요', 'red'];
+$tags[] = [$metric_label . ' · ' . $function_label, 'gray'];
+$tags[] = [str_replace('-', '.', $date_from) . ' – ' . str_replace('-', '.', $date_to), 'gray'];
+$tags[] = [$sort_label, 'gray'];
 ?>
-<style>
-.aggregate-page .aggregate-db-info {
-  margin: -8px 0 16px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.aggregate-page .aggregate-db-info strong { color: var(--green-dark); }
-
-.aggregate-page .aggregate-form { padding: 22px 24px; }
-.aggregate-page .aggregate-form .row { gap: 16px 28px; }
-.aggregate-page .aggregate-form .row + .row { margin-top: 20px; }
-.aggregate-page .aggregate-form label,
-.aggregate-page .aggregate-form .group { line-height: 1.4; }
-.aggregate-page .aggregate-form select,
-.aggregate-page .aggregate-form input[type=date] { margin-left: 5px; }
-.aggregate-page .aggregate-group-row { align-items: flex-start; }
-.aggregate-page .aggregate-group-row .group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-}
-.aggregate-page .aggregate-group-row .group label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 0;
-  white-space: nowrap;
-}
-.aggregate-page .aggregate-group-row input[type=checkbox] { margin: 0; }
-
-.aggregate-page .aggregate-selection {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 7px 10px;
-  border: 1px solid #b9ddc6;
-  border-radius: 8px;
-  background: #f2faf5;
-  color: var(--green-dark);
-  font-size: 13px;
-  line-height: 1.35;
-}
-.aggregate-page .aggregate-selection-count {
-  flex: 0 0 auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--green);
-  color: #fff;
-  font-weight: 600;
-}
-.aggregate-page .aggregate-selection-count strong { font-size: 14px; }
-.aggregate-page .aggregate-selection-path {
-  font-weight: 600;
-  word-break: keep-all;
-}
-.aggregate-page .aggregate-selection.invalid {
-  border-color: var(--line);
-  background: #f8f9fa;
-  color: var(--muted);
-}
-.aggregate-page .aggregate-selection.invalid .aggregate-selection-count {
-  background: #9ca3af;
-}
-.aggregate-page .aggregate-selection + .aggregate-settings-row {
-  margin-top: 24px;
-}
-.aggregate-page .aggregate-settings-row {
-  align-items: center;
-  column-gap: 30px;
-  row-gap: 16px;
-}
-.aggregate-page .aggregate-settings-row label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.aggregate-page .aggregate-settings-row select,
-.aggregate-page .aggregate-settings-row input[type=date] {
-  margin-left: 0;
-}
-
-.aggregate-page .aggregate-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-.aggregate-page .aggregate-result { min-width: 760px; }
-.aggregate-page .aggregate-result th,
-.aggregate-page .aggregate-result td { white-space: nowrap; }
-.aggregate-page .aggregate-sortable-th > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-}
-.aggregate-page .aggregate-sort-arrows {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 0;
-  line-height: .75;
-}
-.aggregate-page .aggregate-sort-arrows a {
-  color: #a8afb6;
-  font-size: 10px;
-  line-height: 10px;
-  text-decoration: none;
-}
-.aggregate-page .aggregate-sort-arrows a:hover,
-.aggregate-page .aggregate-sort-arrows a.active { color: var(--green-dark); }
-.aggregate-page .aggregate-table-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.aggregate-page .aggregate-pagination {
-  display: flex;
-  gap: 4px;
-}
-.aggregate-page .aggregate-pagination a {
-  min-width: 32px;
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
-  text-align: center;
-  text-decoration: none;
-}
-.aggregate-page .aggregate-pagination a:hover,
-.aggregate-page .aggregate-pagination a.active {
-  border-color: var(--green);
-  background: var(--green);
-  color: #fff;
-}
-
-@media (max-width: 640px) {
-  .aggregate-page .aggregate-form { padding: 18px; }
-  .aggregate-page .aggregate-selection { align-items: flex-start; }
-  .aggregate-page .aggregate-table-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-</style>
 <main class="container aggregate-page">
-  <h2>다중 기준 집계</h2>
+  <div class="page-head">
+    <div class="ph-text">
+      <h2>다중 기준 집계</h2>
+      <p class="lead">묶는 기준을 2개 이상 고르면, 고른 순서대로 GROUP BY 해서 표로 보여줘요</p>
+    </div>
+  </div>
 
   <?php foreach ($errors as $error): ?>
-    <p class="msg error"><?= agg_h($error) ?></p>
+    <?= ui_msg('error', $error) ?>
   <?php endforeach; ?>
-  <?php if ($notice !== ''): ?><p class="msg notice"><?= agg_h($notice) ?></p><?php endif; ?>
+  <?php if ($notice !== ''): ?><?= ui_msg('notice', $notice) ?><?php endif; ?>
 
-  <form method="get" action="aggregate.php" class="search-form aggregate-form" id="aggregate-form">
+  <!-- 작성자: 유지민 — 집계 조건 폼 / 화면: 정하윤 -->
+  <form method="get" action="aggregate.php" class="search-panel aggregate-form" id="aggregate-form">
     <input type="hidden" name="group_order" id="group-order" value="<?= agg_h(implode(',', $selected_groups)) ?>">
 
-    <div class="row aggregate-group-row">
-      <span class="group"><strong>묶는 기준</strong>
-        <?php foreach ($GROUPS as $key => $group): ?>
-          <label>
-            <input type="checkbox" name="group[]" value="<?= agg_h($key) ?>"
-                   data-label="<?= agg_h($group['label']) ?>"
-                   <?= in_array($key, $selected_groups, true) ? 'checked' : '' ?>>
-            <?= agg_h($group['label']) ?>
-          </label>
-        <?php endforeach; ?>
-      </span>
-    </div>
-    <div class="aggregate-selection <?= count($selected_groups) < 2 ? 'invalid' : '' ?>" id="selection-notice" aria-live="polite">
-      <span class="aggregate-selection-count">
-        <strong id="selection-count"><?= count($selected_groups) ?></strong>개 선택
-      </span>
-      <span class="aggregate-selection-path" id="selection-path">
-        <?= count($selected_groups) < 2
-            ? '묶는 기준을 2개 이상 선택하세요.'
-            : agg_h(implode(' → ', $selected_labels)) ?>
-      </span>
+    <div class="filter-grid">
+      <div class="filter-col">
+        <div class="filter-card">
+          <div class="fc-head">묶는 기준<span class="fc-meta"><span id="selection-count"><?= count($selected_groups) ?></span>개 선택</span></div>
+          <div class="fc-body">
+            <p class="fc-note">누른 순서가 곧 묶는 순서예요 (배지 숫자)</p>
+            <div class="chips">
+              <?php foreach ($GROUPS as $key => $group):
+                  $pos = array_search($key, $selected_groups, true); ?>
+                <label class="chip <?= $pos !== false ? 'ordered' : '' ?>">
+                  <input type="checkbox" name="group[]" value="<?= agg_h($key) ?>"
+                         data-label="<?= agg_h($group['label']) ?>"
+                         <?= $pos !== false ? 'checked' : '' ?>>
+                  <span><?= agg_h($group['label']) ?></span><em class="order"><?= $pos !== false ? $pos + 1 : '' ?></em>
+                </label>
+              <?php endforeach; ?>
+            </div>
+            <div class="aggregate-selection <?= count($selected_groups) < 2 ? 'invalid' : '' ?>" id="selection-notice" aria-live="polite">
+              <?= ui_icon('layers', 15) ?>
+              <span class="aggregate-selection-path" id="selection-path">
+                <?= count($selected_groups) < 2
+                    ? '묶는 기준을 2개 이상 선택하세요.'
+                    : agg_h(implode(' → ', $selected_labels)) ?>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>분석 지표</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($METRICS as $key => $metric): ?>
+              <?= ui_chip('radio', 'metric', $key, $metric['label'], $key === $metric_key) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+        <details class="filter-card" open>
+          <summary>집계 함수</summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($FUNCTIONS as $key => $function): ?>
+              <?= ui_chip('radio', 'function', $key, $function['label'] . ' ' . $function['sql'], $key === $function_key) ?>
+            <?php endforeach; ?>
+          </div>
+          <p class="fc-note">전체 구성비는 '합계'일 때만 계산돼요</p></div>
+        </details>
+      </div>
+
+      <div class="filter-col">
+        <details class="filter-card" open>
+          <summary>기간<span class="fc-meta"><?= $period_days ?>일</span></summary>
+          <div class="fc-body">
+            <div class="date-range">
+              <input type="date" name="date_from" id="af" value="<?= agg_h($date_from) ?>" min="<?= agg_h($data_min_date) ?>" max="<?= agg_h($data_max_date) ?>" required>
+              <span class="tilde">~</span>
+              <input type="date" name="date_to" id="at" value="<?= agg_h($date_to) ?>" min="<?= agg_h($data_min_date) ?>" max="<?= agg_h($data_max_date) ?>" required>
+            </div>
+            <p class="fc-sub">빠른 선택</p>
+            <div class="chips">
+              <?php foreach ($QUICK as $label => [$f, $t]): ?>
+                <button type="button" class="chip <?= $f === $date_from && $t === $date_to ? 'on' : '' ?>" data-from="<?= $f ?>" data-to="<?= $t ?>"><span><?= $label ?></span></button>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        </details>
+        <details class="filter-card">
+          <summary>정렬<span class="fc-meta"><?= agg_h($sort_label) ?></span></summary>
+          <div class="fc-body"><div class="chips">
+            <?php foreach ($SORTS as $key => $sort): ?>
+              <?= ui_chip('radio', 'sort', $key, $sort['label'], $key === $sort_key) ?>
+            <?php endforeach; ?>
+          </div></div>
+        </details>
+      </div>
     </div>
 
-    <div class="row aggregate-settings-row">
-        <label>분석 지표
-          <select name="metric">
-            <?php foreach ($METRICS as $key => $metric): ?>
-              <option value="<?= agg_h($key) ?>" <?= $key === $metric_key ? 'selected' : '' ?>><?= agg_h($metric['label']) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </label>
-        <label>집계 함수
-          <select name="function">
-            <?php foreach ($FUNCTIONS as $key => $function): ?>
-              <option value="<?= agg_h($key) ?>" <?= $key === $function_key ? 'selected' : '' ?>>
-                <?= agg_h($function['label']) ?> (<?= agg_h($function['sql']) ?>)
-              </option>
-            <?php endforeach; ?>
-          </select>
-        </label>
-        <label>시작일
-          <input type="date" name="date_from" value="<?= agg_h($date_from) ?>" min="<?= agg_h($data_min_date) ?>" max="<?= agg_h($data_max_date) ?>" required>
-        </label>
-        <span>~</span>
-        <label>종료일
-          <input type="date" name="date_to" value="<?= agg_h($date_to) ?>" min="<?= agg_h($data_min_date) ?>" max="<?= agg_h($data_max_date) ?>" required>
-        </label>
-        <button type="button" onclick="location.href='aggregate.php'">초기화</button>
-        <button type="submit" name="search" value="1">집계</button>
-    </div>
+    <?= ui_action_bar($tags, 'aggregate.php', '집계하기', $searched && !$errors ? number_format($total_groups) . '행' : null, 'name="search" value="1"') ?>
   </form>
 
   <?php if ($searched && !$errors): ?>
-  <p class="count">
-    검색 결과 <strong><?= number_format($total_groups) ?></strong>개 그룹 ·
-    <?= agg_h(implode(' → ', $selected_labels)) ?> ·
-    <?= agg_h($metric_label) ?> <?= agg_h($function_label) ?> ·
-    <?= agg_h($date_from) ?> ~ <?= agg_h($date_to) ?>
-  </p>
+  <section class="panel">
+    <div class="card-head">
+      <div class="ch-text"><h3>집계 결과<span class="accent"><?= number_format($total_groups) ?>행</span></h3>
+        <p><?= agg_h(implode(' → ', $selected_labels)) ?> · <?= agg_h($metric_label) ?> <?= agg_h($function_label) ?> · <?= agg_h($date_from) ?> ~ <?= agg_h($date_to) ?></p></div>
+      <span class="sql-pill">GROUP BY <?= agg_h(implode(', ', $selected_labels)) ?> · <?= agg_h($FUNCTIONS[$function_key]['sql']) ?>(<?= agg_h($metric_label) ?>)</span>
+    </div>
 
-    <div class="aggregate-table-wrap">
+    <?php $max_value = 0; foreach ($rows as $row) { $max_value = max($max_value, (float)$row['aggregate_value']); } ?>
+    <div class="table-wrap">
       <table class="result aggregate-result">
         <thead>
           <tr>
             <?php foreach ($selected_labels as $label): ?><th><?= agg_h($label) ?></th><?php endforeach; ?>
-            <th class="num aggregate-sortable-th">
-              <span>해당 일수
-                <span class="aggregate-sort-arrows" aria-label="해당 일수 정렬">
-                  <a href="<?= agg_h(agg_sort_url('days_asc')) ?>"
-                     class="<?= $sort_key === 'days_asc' ? 'active' : '' ?>"
-                     title="해당 일수 오름차순" aria-label="해당 일수 오름차순">▲</a>
-                  <a href="<?= agg_h(agg_sort_url('days_desc')) ?>"
-                     class="<?= $sort_key === 'days_desc' ? 'active' : '' ?>"
-                     title="해당 일수 내림차순" aria-label="해당 일수 내림차순">▼</a>
-                </span>
+            <th class="num">
+              해당 일수
+              <span class="aggregate-sort-arrows" aria-label="해당 일수 정렬">
+                <a href="<?= agg_h(agg_sort_url('days_asc')) ?>" class="<?= $sort_key === 'days_asc' ? 'active' : '' ?>" title="해당 일수 오름차순">▲</a>
+                <a href="<?= agg_h(agg_sort_url('days_desc')) ?>" class="<?= $sort_key === 'days_desc' ? 'active' : '' ?>" title="해당 일수 내림차순">▼</a>
               </span>
             </th>
-            <th class="num aggregate-sortable-th">
-              <span><?= agg_h($metric_label) ?> <?= agg_h($function_label) ?>
-                <span class="aggregate-sort-arrows" aria-label="집계값 정렬">
-                  <a href="<?= agg_h(agg_sort_url('value_asc')) ?>"
-                     class="<?= $sort_key === 'value_asc' ? 'active' : '' ?>"
-                     title="집계값 오름차순" aria-label="집계값 오름차순">▲</a>
-                  <a href="<?= agg_h(agg_sort_url('value_desc')) ?>"
-                     class="<?= $sort_key === 'value_desc' ? 'active' : '' ?>"
-                     title="집계값 내림차순" aria-label="집계값 내림차순">▼</a>
-                </span>
+            <th>
+              <?= agg_h($metric_label) ?> <?= agg_h($function_label) ?>
+              <span class="aggregate-sort-arrows" aria-label="집계값 정렬">
+                <a href="<?= agg_h(agg_sort_url('value_asc')) ?>" class="<?= $sort_key === 'value_asc' ? 'active' : '' ?>" title="집계값 오름차순">▲</a>
+                <a href="<?= agg_h(agg_sort_url('value_desc')) ?>" class="<?= $sort_key === 'value_desc' ? 'active' : '' ?>" title="집계값 내림차순">▼</a>
               </span>
             </th>
-            <th class="num">전체 구성비</th>
+            <th>전체 구성비</th>
           </tr>
         </thead>
         <tbody>
           <?php if (!$rows): ?>
             <tr><td colspan="<?= count($selected_groups) + 3 ?>" class="empty">조건에 맞는 집계 결과가 없습니다.</td></tr>
-          <?php else: foreach ($rows as $row): ?>
+          <?php else: foreach ($rows as $row):
+              $value = (float)$row['aggregate_value'];
+              $share = $function_key === 'sum' && $metric_total > 0 ? $value / $metric_total * 100 : null; ?>
             <tr>
-              <?php foreach ($selected_groups as $index => $_group_key): ?>
-                <td><?= agg_h($row['group_' . $index]) ?></td>
+              <?php foreach ($selected_groups as $index => $group_key):
+                  $cell = (string)$row['group_' . $index]; ?>
+                <td class="nowrap"><?= $group_key === 'weather' ? ui_tag($cell, ui_weather_tone($cell)) : ($index === 0 ? '<strong>' . agg_h($cell) . '</strong>' : agg_h($cell)) ?></td>
               <?php endforeach; ?>
-              <td class="num"><?= number_format((int)$row['period_days']) ?>일</td>
-              <td class="num">
-                <?= number_format((float)$row['aggregate_value'], $function_key === 'avg' ? 1 : 0) ?><?= agg_h($metric_unit) ?>
+              <td class="num muted"><?= number_format((int)$row['period_days']) ?>일</td>
+              <td class="nowrap">
+                <span class="mini-bar" style="width:160px"><i style="width:<?= $max_value > 0 ? round($value / $max_value * 100, 1) : 0 ?>%"></i></span>
+                <strong><?= number_format($value, $function_key === 'avg' ? 1 : 0) ?></strong> <small class="muted"><?= agg_h($metric_unit) ?></small>
               </td>
-              <td class="num">
-                <?= $function_key === 'sum' && $metric_total > 0
-                    ? number_format((float)$row['aggregate_value'] / $metric_total * 100, 1) . '%'
-                    : '-' ?>
+              <td class="nowrap">
+                <?php if ($share !== null): ?>
+                  <span class="mini-bar"><i style="width:<?= min(100, round($share * 5, 1)) ?>%;background:#3B82F6"></i></span><?= number_format($share, 1) ?>%
+                <?php else: ?><span class="muted">-</span><?php endif; ?>
               </td>
             </tr>
           <?php endforeach; endif; ?>
@@ -507,10 +399,12 @@ function agg_sort_url($target_sort) {
         </nav>
       <?php endif; ?>
     </div>
+  </section>
   <?php endif; ?>
 </main>
 
 <script>
+// 작성자: 유지민 — 묶는 기준 선택 순서 기록 / 화면 연결: 정하윤 (칩 배지 숫자, 빠른 기간)
 (function () {
   var form = document.getElementById('aggregate-form');
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="group[]"]'));
@@ -518,7 +412,6 @@ function agg_sort_url($target_sort) {
   var notice = document.getElementById('selection-notice');
   var selectionCount = document.getElementById('selection-count');
   var selectionPath = document.getElementById('selection-path');
-  var functionSelect = form.querySelector('select[name="function"]');
   var order = orderInput.value ? orderInput.value.split(',') : [];
 
   function refreshSelection() {
@@ -530,6 +423,12 @@ function agg_sort_url($target_sort) {
       if (box.checked && order.indexOf(box.value) === -1) order.push(box.value);
     });
     orderInput.value = order.join(',');
+    boxes.forEach(function (box) {
+      var pos = order.indexOf(box.value);
+      var chip = box.closest('.chip');
+      chip.classList.toggle('ordered', pos !== -1);
+      chip.querySelector('.order').textContent = pos === -1 ? '' : pos + 1;
+    });
     var labels = order.map(function (key) {
       return boxes.find(function (box) { return box.value === key; }).dataset.label;
     });
@@ -549,17 +448,11 @@ function agg_sort_url($target_sort) {
     }
   });
 
-  form.querySelectorAll('[data-function]').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      functionSelect.value = chip.dataset.function;
-      form.querySelectorAll('[data-function]').forEach(function (item) {
-        item.classList.toggle('active', item === chip);
-      });
-    });
-  });
-  functionSelect.addEventListener('change', function () {
-    form.querySelectorAll('[data-function]').forEach(function (chip) {
-      chip.classList.toggle('active', chip.dataset.function === functionSelect.value);
+  var f = document.getElementById('af'), t = document.getElementById('at');
+  form.querySelectorAll('[data-from]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      f.value = b.getAttribute('data-from'); t.value = b.getAttribute('data-to');
+      form.querySelectorAll('[data-from]').forEach(function (x) { x.classList.toggle('on', x === b); });
     });
   });
   refreshSelection();
