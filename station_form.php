@@ -28,7 +28,6 @@ function sf_redirect($type, $msg)
   exit;
 }
 
-// TODO: 권한 체크 — index.php 기준 role이 'admin'일 때만 데이터 수정 가능
 $is_admin = ($_SESSION['role'] ?? '') === 'admin';
 
 // ---------------------------------------------------------------------
@@ -44,7 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   try {
     if ($action === 'insert') {
       // 작성자: 정하윤 — 대여소 등록 (INSERT)
-      // TODO: 입력값 검증 (빈 값, 거치대 수 범위 등)
       $stmt = $conn->prepare(
         "INSERT INTO station (station_id, station_name, district_id, rack_count, status)
                  VALUES (?, ?, ?, ?, ?)"
@@ -62,7 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       sf_redirect('ok', '대여소를 등록했어요.');
     } elseif ($action === 'update') {
       // 작성자: 정하윤 — 대여소 수정 (UPDATE)
-      // TODO: 입력값 검증
       $stmt = $conn->prepare(
         "UPDATE station
                     SET station_name = ?, district_id = ?, rack_count = ?, status = ?
@@ -167,8 +164,8 @@ $stmt = $conn->prepare(
   "SELECT s.station_id, s.station_name, s.district_id, d.district_name, s.rack_count, s.status, s.hangang_park
        FROM station s
        JOIN district d ON d.district_id = s.district_id"
-  . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
-  . ' ORDER BY s.station_id'
+    . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+    . ' ORDER BY s.station_id'
 );
 if ($types !== '') {
   $stmt->bind_param($types, ...$params);
@@ -185,16 +182,20 @@ foreach ($conn->query("SELECT district_id, status FROM station")->fetch_all(MYSQ
   $cnt_status[$r['status']] = ($cnt_status[$r['status']] ?? 0) + 1;
 }
 
-$STATUS = ['정상', '점검중'];   // TODO: dbcreate.sql의 status 값과 맞추기
+$STATUS = ['정상', '점검중'];
 
 // 작성자: 정하윤 — 화면용 값
 $keep = array_filter(['q' => $q, 'district_ids' => $f_districts, 'status' => $f_status]);
 $keep_qs = http_build_query($keep);
 $district_name_by_id = array_column($districts, 'district_name', 'district_id');
 $tags = [];
-if ($q !== '') { $tags[] = ['"' . $q . '" 포함', 'green']; }
+if ($q !== '') {
+  $tags[] = ['"' . $q . '" 포함', 'green'];
+}
 if ($f_districts) {
-  foreach ($f_districts as $id) { $tags[] = [$district_name_by_id[$id] ?? $id, 'green']; }
+  foreach ($f_districts as $id) {
+    $tags[] = [$district_name_by_id[$id] ?? $id, 'green'];
+  }
 } else {
   $tags[] = ['자치구 전체', 'gray'];
 }
@@ -209,7 +210,9 @@ $total_stations = array_sum($cnt_status);
     </div>
     <?php if ($is_admin): ?>
       <span class="badge-pill"><?= ui_icon('lock', 13) ?>관리자 화면 · 등록·수정·삭제 가능</span>
-      <a class="btn btn-primary" href="station_form.php<?= $keep_qs ? '?' . sf_h($keep_qs) : '' ?>#station-form"><?= ui_icon('plus', 18) ?>새 대여소 등록</a>
+      <a class="btn btn-primary"
+        href="station_form.php<?= $keep_qs ? '?' . sf_h($keep_qs) : '' ?>#station-form"><?= ui_icon('plus', 18) ?>새 대여소
+        등록</a>
     <?php else: ?>
       <span class="badge-pill gray"><?= ui_icon('lock', 13) ?>조회 전용</span>
     <?php endif; ?>
@@ -231,12 +234,15 @@ $total_stations = array_sum($cnt_status);
     </label>
     <div class="filter-grid cols-2">
       <details class="filter-card" open>
-        <summary>자치구<span class="fc-meta"><a href="station_form.php<?= $q !== '' ? '?q=' . urlencode($q) : '' ?>">선택 해제</a></span></summary>
-        <div class="fc-body"><div class="chips">
-          <?php foreach ($districts as $d): $id = (int)$d['district_id']; ?>
-            <?= ui_chip('checkbox', 'district_ids[]', $id, $d['district_name'], in_array($id, $f_districts, true), $cnt_district[$id] ?? 0) ?>
-          <?php endforeach; ?>
-        </div></div>
+        <summary>자치구<span class="fc-meta"><a href="station_form.php<?= $q !== '' ? '?q=' . urlencode($q) : '' ?>">선택
+              해제</a></span></summary>
+        <div class="fc-body">
+          <div class="chips">
+            <?php foreach ($districts as $d): $id = (int)$d['district_id']; ?>
+              <?= ui_chip('checkbox', 'district_ids[]', $id, $d['district_name'], in_array($id, $f_districts, true), $cnt_district[$id] ?? 0) ?>
+            <?php endforeach; ?>
+          </div>
+        </div>
       </details>
       <details class="filter-card" open>
         <summary>상태</summary>
@@ -257,8 +263,10 @@ $total_stations = array_sum($cnt_status);
     <!-- 대여소 목록 + 수정/삭제 버튼 -->
     <section class="panel">
       <div class="card-head">
-        <div class="ch-text"><h3>대여소 목록<span class="accent"><?= count($stations) ?></span></h3>
-          <p><?= $is_admin ? '[수정]을 누르면 오른쪽 폼에서 고칠 수 있어요' : sf_h(implode(' · ', array_column($tags, 0))) ?></p></div>
+        <div class="ch-text">
+          <h3>대여소 목록<span class="accent"><?= count($stations) ?></span></h3>
+          <p><?= $is_admin ? '[수정]을 누르면 오른쪽 폼에서 고칠 수 있어요' : sf_h(implode(' · ', array_column($tags, 0))) ?></p>
+        </div>
       </div>
       <div class="table-wrap">
         <table class="result">
@@ -274,19 +282,23 @@ $total_stations = array_sum($cnt_status);
           </thead>
           <tbody>
             <?php if (!$stations): ?>
-              <tr><td colspan="6" class="empty">조건에 맞는 대여소가 없어요.</td></tr>
+              <tr>
+                <td colspan="6" class="empty">조건에 맞는 대여소가 없어요.</td>
+              </tr>
             <?php endif; ?>
             <?php foreach ($stations as $s): ?>
               <tr class="<?= ($edit && (int)$edit['station_id'] === (int)$s['station_id']) ? 'is-selected' : '' ?>">
                 <td class="muted"><?= (int)$s['station_id'] ?></td>
                 <td><strong><?= sf_h($s['station_name']) ?></strong>
-                  <?php if ($s['hangang_park'] !== null): ?><span class="cell-sub"><?= ui_tag('한강 · ' . $s['hangang_park'], 'sky', false) ?></span><?php endif; ?></td>
+                  <?php if ($s['hangang_park'] !== null): ?><span
+                      class="cell-sub"><?= ui_tag('한강 · ' . $s['hangang_park'], 'sky', false) ?></span><?php endif; ?></td>
                 <td><?= sf_h($s['district_name']) ?></td>
                 <td class="num"><strong><?= (int)$s['rack_count'] ?></strong> <small class="muted">대</small></td>
                 <td><?= ui_tag($s['status'], ui_status_tone($s['status'])) ?></td>
                 <td class="nowrap">
                   <?php if ($is_admin): ?>
-                    <a class="btn btn-sm" href="station_form.php?<?= sf_h(http_build_query($keep + ['edit' => (int)$s['station_id']])) ?>#station-form">수정</a>
+                    <a class="btn btn-sm"
+                      href="station_form.php?<?= sf_h(http_build_query($keep + ['edit' => (int)$s['station_id']])) ?>#station-form">수정</a>
                     <!-- 삭제 전 확인창 -->
                     <form method="post" class="inline-form"
                       onsubmit="return confirm('<?= sf_h($s['station_name']) ?> 대여소를 삭제할까요?');">
@@ -306,66 +318,70 @@ $total_stations = array_sum($cnt_status);
     </section>
 
     <?php if ($is_admin): ?>
-    <!-- 등록 / 수정 폼 (요구사항 2-(5): text, number, select, radio, button) -->
-    <section class="panel" id="station-form">
-      <div class="card-head">
-        <div class="ch-text"><h3><?= $edit ? '대여소 수정' : '대여소 등록' ?></h3>
-          <p><?= $edit ? (int)$edit['station_id'] . '번 · ' . sf_h($edit['station_name']) : '새 대여소 정보를 입력하세요' ?></p></div>
-        <?= $edit ? ui_tag('수정 중', 'orange') : ui_tag('새로 등록', 'green') ?>
-      </div>
-      <form method="post" class="form-stack">
-        <input type="hidden" name="action" value="<?= $edit ? 'update' : 'insert' ?>">
+      <!-- 등록 / 수정 폼 (요구사항 2-(5): text, number, select, radio, button) -->
+      <section class="panel" id="station-form">
+        <div class="card-head">
+          <div class="ch-text">
+            <h3><?= $edit ? '대여소 수정' : '대여소 등록' ?></h3>
+            <p><?= $edit ? (int)$edit['station_id'] . '번 · ' . sf_h($edit['station_name']) : '새 대여소 정보를 입력하세요' ?></p>
+          </div>
+          <?= $edit ? ui_tag('수정 중', 'orange') : ui_tag('새로 등록', 'green') ?>
+        </div>
+        <form method="post" class="form-stack">
+          <input type="hidden" name="action" value="<?= $edit ? 'update' : 'insert' ?>">
 
-        <label class="field"><span>대여소 번호</span>
-          <input type="number" name="station_id" required value="<?= sf_h($edit['station_id'] ?? '') ?>"
-            <?= $edit ? 'readonly' : '' ?>>
-          <?php if ($edit): ?><small class="hint">번호는 기본키라 수정할 수 없어요</small><?php endif; ?>
-        </label>
-
-        <label class="field"><span>대여소명</span>
-          <input type="text" name="station_name" required maxlength="100"
-            value="<?= sf_h($edit['station_name'] ?? '') ?>">
-        </label>
-
-        <div class="field-row">
-          <label class="field"><span>자치구</span>
-            <select name="district_id" required>
-              <?php foreach ($districts as $d): ?>
-                <option value="<?= (int)$d['district_id'] ?>"
-                  <?= ($edit && $edit['district_id'] == $d['district_id']) ? 'selected' : '' ?>>
-                  <?= sf_h($d['district_name']) ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
+          <label class="field"><span>대여소 번호</span>
+            <input type="number" name="station_id" required value="<?= sf_h($edit['station_id'] ?? '') ?>"
+              <?= $edit ? 'readonly' : '' ?>>
+            <?php if ($edit): ?><small class="hint">번호는 기본키라 수정할 수 없어요</small><?php endif; ?>
           </label>
-          <label class="field" style="flex:0 0 120px"><span>거치대 수</span>
-            <input type="number" name="rack_count" min="1" max="100" required
-              value="<?= sf_h($edit['rack_count'] ?? '') ?>">
+
+          <label class="field"><span>대여소명</span>
+            <input type="text" name="station_name" required maxlength="100"
+              value="<?= sf_h($edit['station_name'] ?? '') ?>">
           </label>
-        </div>
 
-        <div class="field"><span>상태</span>
-          <?= ui_segment('status', array_combine($STATUS, $STATUS), $edit['status'] ?? '정상') ?>
-        </div>
+          <div class="field-row">
+            <label class="field"><span>자치구</span>
+              <select name="district_id" required>
+                <?php foreach ($districts as $d): ?>
+                  <option value="<?= (int)$d['district_id'] ?>"
+                    <?= ($edit && $edit['district_id'] == $d['district_id']) ? 'selected' : '' ?>>
+                    <?= sf_h($d['district_name']) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label class="field" style="flex:0 0 120px"><span>거치대 수</span>
+              <input type="number" name="rack_count" min="1" max="100" required
+                value="<?= sf_h($edit['rack_count'] ?? '') ?>">
+            </label>
+          </div>
 
-        <div class="field-row" style="align-items:center">
-          <?php if ($edit): ?><a class="btn btn-ghost" href="station_form.php<?= $keep_qs ? '?' . sf_h($keep_qs) : '' ?>">취소</a><?php endif; ?>
-          <button type="submit" class="btn btn-primary" style="flex:1"><?= $edit ? '수정 저장' : '등록' ?></button>
-        </div>
-      </form>
+          <div class="field"><span>상태</span>
+            <?= ui_segment('status', array_combine($STATUS, $STATUS), $edit['status'] ?? '정상') ?>
+          </div>
 
-      <?php if ($edit): ?>
-        <div class="danger-zone" style="margin-top:16px">
-          <form method="post" class="dz-head" onsubmit="return confirm('<?= sf_h($edit['station_name']) ?> 대여소를 삭제할까요?');">
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="station_id" value="<?= (int)$edit['station_id'] ?>">
-            <strong>대여소 삭제</strong>
-            <button type="submit" class="btn btn-sm btn-danger">삭제</button>
-          </form>
-          <p>이용 기록이나 고장 신고가 있으면 삭제되지 않아요 (FK ON DELETE RESTRICT). 대신 상태를 '점검중'으로 바꿔 주세요.</p>
-        </div>
-      <?php endif; ?>
-    </section>
+          <div class="field-row" style="align-items:center">
+            <?php if ($edit): ?><a class="btn btn-ghost"
+                href="station_form.php<?= $keep_qs ? '?' . sf_h($keep_qs) : '' ?>">취소</a><?php endif; ?>
+            <button type="submit" class="btn btn-primary" style="flex:1"><?= $edit ? '수정 저장' : '등록' ?></button>
+          </div>
+        </form>
+
+        <?php if ($edit): ?>
+          <div class="danger-zone" style="margin-top:16px">
+            <form method="post" class="dz-head"
+              onsubmit="return confirm('<?= sf_h($edit['station_name']) ?> 대여소를 삭제할까요?');">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="station_id" value="<?= (int)$edit['station_id'] ?>">
+              <strong>대여소 삭제</strong>
+              <button type="submit" class="btn btn-sm btn-danger">삭제</button>
+            </form>
+            <p>이용 기록이나 고장 신고가 있으면 삭제되지 않아요 (FK ON DELETE RESTRICT). 대신 상태를 '점검중'으로 바꿔 주세요.</p>
+          </div>
+        <?php endif; ?>
+      </section>
     <?php endif; ?>
   </div>
 </main>
